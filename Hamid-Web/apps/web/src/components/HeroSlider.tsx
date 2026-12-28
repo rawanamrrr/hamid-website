@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { HeroSlideView } from "@/lib/content/queries";
-import { addToCartAction } from "@/lib/cart/actions";
+import { addToCart } from "@/lib/cart/add-to-cart";
 import { sized } from "@/lib/media/resize";
 import { useUi } from "@/components/site/locale-provider";
 import { SlideDots, SwipeSlides, useSlides } from "@/components/site/swipe-slides";
@@ -82,7 +82,7 @@ function HeroAction({
         disabled={pending}
         onClick={() => {
           startTransition(async () => {
-            const res = await addToCartAction(cartProductId, 1);
+            const res = await addToCart(cartProductId, 1);
             if (!("error" in res)) {
               setAdded(true);
               setTimeout(() => setAdded(false), 1500);

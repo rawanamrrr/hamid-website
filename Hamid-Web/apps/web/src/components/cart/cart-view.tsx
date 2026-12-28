@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { addToCartAction, updateCartItemQuantityAction, removeCartItemAction } from "@/lib/cart/actions";
+import { useAddingToCart } from "@/lib/cart/add-to-cart";
 import { formatMoney } from "@hamid/core";
 import { useErrorText, useLocale, useUi } from "@/components/site/locale-provider";
 import type { CartLineView } from "@/lib/cart/queries";
@@ -25,6 +26,15 @@ export function CartView({ lines, subtotalCents, dict }: { lines: CartLineView[]
     const timer = setTimeout(() => setRemoved(null), 8000);
     return () => clearTimeout(timer);
   }, [removed]);
+
+  // Someone who taps "Add" and opens the cart straight away gets here before the
+  // product does; without this the page stayed empty until a manual reload.
+  const adding = useAddingToCart();
+  const wasAdding = useRef(adding);
+  useEffect(() => {
+    if (wasAdding.current && !adding) startTransition(() => router.refresh());
+    wasAdding.current = adding;
+  }, [adding, router]);
 
   function run(action: () => Promise<{ error: string } | object>, onDone?: () => void) {
     setError(null);
@@ -62,7 +72,13 @@ export function CartView({ lines, subtotalCents, dict }: { lines: CartLineView[]
     return (
       <div className="py-16 text-center">
         {notices}
-        <p className="text-on-surface-variant">{dict.cart.empty}</p>
+        {adding || pending ? (
+          <p role="status" className="flex items-center justify-center gap-2 text-on-surface-variant">
+            <Loader2 size={18} className="animate-spin" aria-hidden="true" /> {ui.cart.adding}
+          </p>
+        ) : (
+          <p className="text-on-surface-variant">{dict.cart.empty}</p>
+        )}
         <Link href="/store" className="mt-4 inline-block font-semibold text-primary hover:underline">
           {dict.cart.continueShopping}
         </Link>

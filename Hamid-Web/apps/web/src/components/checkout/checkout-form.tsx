@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useForm, type Resolver } from "react-hook-form";
+import Image from "next/image";
+import { unstable_rethrow } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useForm, type FieldErrors, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Banknote, Check, ChevronDown, ChevronUp, Copy, Smartphone, Store, Tag, Truck, type LucideIcon } from "lucide-react";
 import { checkoutSchema, formatMoney, type CheckoutInput } from "@hamid/core";
 import { placeOrderAction, previewOrderTotalsAction, type CheckoutTotalsPreview } from "@/lib/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, FormError } from "@/components/ui/card";
+import { FormError } from "@/components/ui/card";
 import { InstapayProofUpload } from "@/components/checkout/instapay-proof-upload";
 import { useErrorText, useUi } from "@/components/site/locale-provider";
+import { governorateLabel } from "@/lib/governorates";
 import type { CartLineView } from "@/lib/cart/queries";
 import type { SavedAddressView } from "@/lib/addresses/queries";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
-function formatAddressLine(a: SavedAddressView): string {
-  return [a.street, a.building, a.area, a.city, a.governorate].filter(Boolean).join(", ");
-}
+const FORM_ID = "checkout-form";
+const isRedirect = (e: unknown) => String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT");
+const validate = zodResolver(checkoutSchema) as unknown as Resolver<CheckoutInput>;
+
+const METHOD_ICONS: Record<string, LucideIcon> = { cash_on_delivery: Banknote, instapay: Smartphone };
 
 export function CheckoutForm({
   isLoggedIn,
@@ -33,11 +38,11 @@ export function CheckoutForm({
   governorates = [],
 }: {
   isLoggedIn: boolean;
-  /** Logged-in account's contact details, to prefill the Pickup contact card without forcing a re-type. */
+  /** Logged-in account's contact details, to prefill the form without forcing a re-type. */
   accountContact?: { name: string; phone: string; email: string } | null;
   /** Logged-in customer's previously-saved delivery addresses. */
   savedAddresses?: SavedAddressView[];
-  /** InstaPay account to send payment to (Admin → Settings) — may be unconfigured. */
+  /** InstaPay account to send payment to (Admin → Settings). */
   instapayDetails: { number: string; name: string };
   paymentMethods: { code: string; name: string }[];
   dict: Dictionary;
@@ -50,7 +55,11 @@ export function CheckoutForm({
   const ui = useUi();
   const t = ui.checkout;
   const err = useErrorText();
-  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const money = (cents: number) => formatMoney(cents, "EGP", locale);
+
+  // Stays on after the action answers, until the order page replaces this one.
+  const [placed, setPlaced] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CheckoutTotalsPreview>({
     subtotalCents: initialSubtotalCents,
@@ -59,469 +68,478 @@ export function CheckoutForm({
     taxTotalCents: 0,
     grandTotalCents: initialSubtotalCents,
   });
-  const [previewPending, setPreviewPending] = useState(false);
-  const [applyingDiscount, setApplyingDiscount] = useState(false);
-  // Only a click on "Apply" (or Enter in the field) commits a code to pricing —
-  // typing alone shouldn't re-run validation on every keystroke or apply
-  // half-typed codes.
+  const [previewPending, setPreviewPending] = useState(true);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+
+  // Only a click on "Apply" (or Enter in the field) commits a code to pricing.
+  const [code, setCode] = useState("");
   const [appliedCode, setAppliedCode] = useState<string | undefined>(undefined);
-  // Defaults to the customer's default saved address (if any), otherwise a
-  // fresh address form.
-  const defaultSavedAddress = savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0];
-  const [addressMode, setAddressMode] = useState<"saved" | "new">(defaultSavedAddress ? "saved" : "new");
+
+  // The saved address and the payment screenshot have no text input of their own, so they
+  // live here and join the form values in the resolver below.
+  const defaultSaved = savedAddresses.find((a) => a.isDefault) ?? savedAddresses[0];
+  const [savedAddressId, setSavedAddressId] = useState<number | null>(defaultSaved?.id ?? null);
+  const [proofId, setProofId] = useState<number | null>(null);
+
+  const resolver: Resolver<CheckoutInput> = async (values, context, options) => {
+    const delivery = values.fulfillmentType === "delivery";
+    const useSaved = delivery && savedAddressId != null;
+    const contact = values.guestContact;
+    const merged = {
+      ...values,
+      addressId: useSaved ? savedAddressId : undefined,
+      newAddress:
+        delivery && !useSaved
+          ? {
+              ...values.newAddress,
+              // Guests type their name and phone once; the parcel goes to them.
+              ...(isLoggedIn ? {} : { recipientName: contact?.name, phone: contact?.phone, isDefault: true }),
+            }
+          : undefined,
+      paymentProofMediaId: values.paymentMethodCode === "instapay" ? (proofId ?? undefined) : undefined,
+    } as CheckoutInput;
+    const result = await validate(merged, context, options);
+    const address = result.errors.newAddress as Record<string, unknown> | undefined;
+    if (!isLoggedIn && address) {
+      // Already reported on the contact fields they were copied from.
+      delete address.recipientName;
+      delete address.phone;
+      if (Object.keys(address).length === 0) delete result.errors.newAddress;
+    }
+    return result;
+  };
 
   const {
     register,
     handleSubmit,
     watch,
-    getValues,
-    setValue,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutInput>({
     mode: "onTouched",
-    resolver: zodResolver(checkoutSchema) as unknown as Resolver<CheckoutInput>,
-    // Delivery-address fields are conditionally rendered (hidden entirely for
-    // Pickup). Without this, RHF keeps them registered after they unmount, so
-    // switching to Pickup still validates/blocks on "Recipient name is
-    // required" etc. for fields that aren't even on screen anymore.
+    resolver,
+    // Fields of the option that isn't chosen are unmounted and must not block the order.
     shouldUnregister: true,
     defaultValues: {
       fulfillmentType: "delivery",
       paymentMethodCode: (paymentMethods[0]?.code as CheckoutInput["paymentMethodCode"]) ?? "cash_on_delivery",
-      guestContact: accountContact
-        ? { name: accountContact.name, phone: accountContact.phone, email: accountContact.email }
-        : undefined,
-      addressId: defaultSavedAddress?.id,
-      newAddress: defaultSavedAddress ? undefined : { isDefault: true },
+      guestContact: accountContact ?? undefined,
+      newAddress: {
+        recipientName: accountContact?.name ?? "",
+        phone: accountContact?.phone ?? "",
+        governorate: governorates.length === 1 ? governorates[0] : "",
+        isDefault: true,
+      },
     },
   });
 
   const fulfillmentType = watch("fulfillmentType");
-  const discountCode = watch("discountCode");
-  const addressId = watch("addressId");
-  const governorate = watch("newAddress.governorate") ?? savedAddresses.find((a) => a.id === addressId)?.governorate;
   const paymentMethodCode = watch("paymentMethodCode");
-  const paymentProofMediaId = watch("paymentProofMediaId");
+  const typedGovernorate = watch("newAddress.governorate");
+  const governorate = savedAddressId != null ? savedAddresses.find((a) => a.id === savedAddressId)?.governorate : typedGovernorate;
 
-  // Recomputes totals whenever fulfillment/governorate change, or a discount
-  // code is explicitly applied — reuses the exact same pricing logic
-  // placeOrderAction commits with, so what's shown here can never drift from
-  // what's actually charged.
+  // Same pricing logic placeOrderAction commits with, so what's shown here
+  // can't drift from what's actually charged.
   useEffect(() => {
+    let stale = false;
     setPreviewPending(true);
     previewOrderTotalsAction(fulfillmentType, appliedCode, governorate)
       .then((result) => {
-        if ("error" in result) return;
-        setPreview(result.data);
+        if (!stale && "data" in result && result.data) setPreview(result.data);
       })
-      .finally(() => setPreviewPending(false));
+      .catch(() => {})
+      .finally(() => {
+        if (!stale) setPreviewPending(false);
+      });
+    return () => {
+      stale = true;
+    };
   }, [fulfillmentType, appliedCode, governorate]);
-
-  function applyDiscountCode() {
-    const code = getValues("discountCode")?.trim();
-    if (!code) {
-      setAppliedCode(undefined);
-      return;
-    }
-    setApplyingDiscount(true);
-    previewOrderTotalsAction(fulfillmentType, code, governorate)
-      .then((result) => {
-        if ("error" in result) return;
-        setPreview(result.data);
-        setAppliedCode(code);
-      })
-      .finally(() => setApplyingDiscount(false));
-  }
 
   async function onSubmit(values: CheckoutInput) {
     setServerError(null);
-    // Charge whatever code was actually applied/validated in the summary
-    // above, not a possibly-edited-but-never-reapplied field value.
-    const result = await placeOrderAction({ ...values, discountCode: appliedCode });
-    if ("error" in result) {
-      setServerError(result.error);
-      return;
+    try {
+      // On success the action redirects to the order page and never returns.
+      const result = await placeOrderAction({ ...values, discountCode: appliedCode });
+      if (result?.error) showServerError(err(result.error));
+      else setPlaced(true);
+    } catch (e) {
+      if (isRedirect(e)) setPlaced(true);
+      unstable_rethrow(e);
+      showServerError(t.connection);
     }
-    router.push(`/order/${result.data.orderNumber}`);
   }
 
-  // Surfaces validation failures anywhere in the (possibly nested) errors
-  // object — otherwise a bad/missing value on a field without its own inline
-  // message (e.g. a required address field) blocks submission with zero
-  // visible feedback, which just looks like the button doing nothing.
-  function collectErrorMessages(node: unknown, out: string[] = []): string[] {
-    if (!node || typeof node !== "object") return out;
-    if ("message" in node && typeof (node as { message?: unknown }).message === "string") {
-      out.push((node as { message: string }).message);
-      return out;
-    }
-    for (const value of Object.values(node as Record<string, unknown>)) {
-      collectErrorMessages(value, out);
-    }
-    return out;
+  function showServerError(message: string | null) {
+    setServerError(message);
+    formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
-  const formErrorMessages = collectErrorMessages(errors);
 
-  const summaryBody = (
+  function onInvalid(found: FieldErrors<CheckoutInput>) {
+    // Text fields are focused by the form library; the upload box has to be brought into view here.
+    if (Object.keys(found).length === 1 && found.paymentProofMediaId) {
+      document.getElementById("payment-proof")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }
+
+  const itemCount = cartLines.reduce((n, l) => n + l.quantity, 0);
+  const hasErrors = Object.keys(errors).length > 0;
+  const blocked = paymentMethods.length === 0;
+  const placing = isSubmitting || placed;
+  const optional = <span className="font-normal text-on-surface-variant">({ui.optional})</span>;
+
+  const summary = (
     <>
-      <div className="space-y-2 text-sm">
+      <ul className="space-y-3">
         {cartLines.map((l) => (
-          <div key={l.id} className="flex justify-between gap-3 text-on-surface-variant">
-            <span className="min-w-0 truncate">
-              {l.name} × {l.quantity}
+          <li key={l.id} className="flex items-center gap-3 text-sm">
+            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#FCE8CD]">
+              {l.image && <Image src={l.image} alt="" fill sizes="56px" className="object-cover" />}
             </span>
-            <span className="shrink-0">{formatMoney(l.lineTotalCents, "EGP", locale)}</span>
-          </div>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 font-medium leading-snug text-on-surface">{l.name}</span>
+              <span className="text-xs text-on-surface-variant" dir="ltr">
+                {l.quantity} × {money(l.unitPriceCents)}
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold text-on-surface">{money(l.lineTotalCents)}</span>
+          </li>
         ))}
-      </div>
-      <div className={`mt-4 space-y-1.5 border-t border-outline-variant/60 pt-4 text-sm transition-opacity ${previewPending ? "opacity-60" : ""}`}>
+      </ul>
+      <dl className={`mt-4 space-y-2 border-t border-outline-variant/60 pt-4 text-sm transition-opacity ${previewPending ? "opacity-60" : ""}`}>
         <div className="flex justify-between text-on-surface-variant">
-          <span>{t.beforeDiscount}</span>
-          <span className={preview.discountTotalCents > 0 ? "line-through" : ""}>
-            {formatMoney(preview.subtotalCents, "EGP", locale)}
-          </span>
+          <dt>{dict.cart.subtotal}</dt>
+          <dd>{money(preview.subtotalCents)}</dd>
         </div>
         {preview.discountTotalCents > 0 && (
-          <>
-            <div className="flex justify-between text-secondary">
-              <span>{dict.checkout.discount}</span>
-              <span>-{formatMoney(preview.discountTotalCents, "EGP", locale)}</span>
-            </div>
-            <div className="flex justify-between font-semibold text-on-surface">
-              <span>{t.afterDiscount}</span>
-              <span className="text-red-600 font-bold">{formatMoney(preview.subtotalCents - preview.discountTotalCents, "EGP", locale)}</span>
-            </div>
-          </>
-        )}
-        {fulfillmentType === "delivery" && (
-          <div className="flex justify-between text-on-surface-variant">
-            <span>{dict.checkout.deliveryFee}</span>
-            <span>{formatMoney(preview.deliveryFeeCents, "EGP", locale)}</span>
+          <div className="flex justify-between font-semibold text-[#2e7d32]">
+            <dt>{dict.checkout.discount}</dt>
+            <dd dir="ltr">-{money(preview.discountTotalCents)}</dd>
           </div>
         )}
-        <div className="flex justify-between border-t border-outline-variant/60 pt-2 font-semibold text-on-surface">
-          <span>{dict.checkout.total}</span>
-          <span>{formatMoney(preview.grandTotalCents, "EGP", locale)}</span>
+        <div className="flex justify-between text-on-surface-variant">
+          <dt>{dict.checkout.deliveryFee}</dt>
+          <dd>{preview.deliveryFeeCents > 0 ? money(preview.deliveryFeeCents) : t.free}</dd>
         </div>
-      </div>
+        <div className="flex items-baseline justify-between border-t border-outline-variant/60 pt-3 text-on-surface">
+          <dt className="font-semibold">{dict.checkout.total}</dt>
+          <dd className="text-xl font-bold">{money(preview.grandTotalCents)}</dd>
+        </div>
+      </dl>
     </>
   );
 
+  const submitButton = (className: string) => (
+    <button
+      type="submit"
+      form={FORM_ID}
+      disabled={placing || blocked}
+      className={`flex h-12 items-center justify-center rounded-2xl bg-[#57392D] px-6 text-base font-semibold text-white transition-colors hover:bg-[#412B22] disabled:opacity-60 ${className}`}
+    >
+      {placing ? t.placing : dict.checkout.placeOrder}
+    </button>
+  );
+
   return (
-    <div className="grid gap-6 lg:gap-8 lg:grid-cols-3">
-      {/* Mobile: fixed bar pinned to the bottom of the screen so the total
-          stays visible no matter how far down the form the user scrolls.
-          Expands upward to show the full breakdown. Desktop keeps the sticky
-          sidebar card below, and the pb-24 on the form leaves room so this
-          bar never covers the last field/button. */}
-      <details data-dock="lg" className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/60 bg-surface-container-lowest shadow-[0_-8px_24px_-8px_rgba(0,0,0,0.15)] lg:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between p-4 font-display text-sm font-bold text-on-surface [&::-webkit-details-marker]:hidden">
-          <span>{dict.checkout.orderSummary}</span>
-          <span className={previewPending ? "opacity-60" : ""}>{formatMoney(preview.grandTotalCents, "EGP", locale)}</span>
-        </summary>
-        <div className="max-h-[60vh] overflow-y-auto border-t border-outline-variant/60 p-4">{summaryBody}</div>
-      </details>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+      <form ref={formRef} id={FORM_ID} noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="scroll-mt-28 space-y-4 md:space-y-5">
+        <FormError>{serverError}</FormError>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:col-span-2 lg:pb-0">
-        <FormError>{err(serverError)}</FormError>
-        {formErrorMessages.length > 0 && (
-          <div className="rounded-xl border border-error/30 bg-error/5 p-3 text-xs text-error">
-            <p className="font-semibold">{t.fix}</p>
-            <ul className="mt-1 list-disc space-y-0.5 ps-4">
-              {[...new Set(formErrorMessages)].map((m, i) => (
-                <li key={i}>{err(m)}</li>
-              ))}
-            </ul>
+        <Section step={1} title={dict.checkout.fulfillment}>
+          <div className="grid grid-cols-2 gap-3">
+            {(["delivery", "pickup"] as const).map((value) => (
+              <OptionCard
+                key={value}
+                icon={value === "delivery" ? Truck : Store}
+                title={dict.checkout[value]}
+                hint={t.fulfillmentHints[value]}
+                input={<input type="radio" value={value} className="sr-only" {...register("fulfillmentType")} />}
+              />
+            ))}
           </div>
-        )}
+        </Section>
 
-        <Card>
-          <CardContent className="space-y-4">
-            <fieldset>
-              <legend className="font-display text-lg font-bold text-on-surface">{dict.checkout.fulfillment}</legend>
-              <div className="mt-4 flex gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="radio" value="delivery" {...register("fulfillmentType")} /> {dict.checkout.delivery}
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="radio" value="pickup" {...register("fulfillmentType")} /> {dict.checkout.pickup}
-                </label>
+        <Section step={2} title={fulfillmentType === "delivery" ? dict.checkout.deliveryAddress : dict.checkout.contactInfo}>
+          {(!isLoggedIn || fulfillmentType === "pickup") && (
+            <div className="space-y-4">
+              <p className="text-sm text-on-surface-variant">{isLoggedIn ? t.pickupWho : t.contactHint}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field id="guestContact.name" label={t.fullName} error={err(errors.guestContact?.name?.message)}>
+                  <Input id="guestContact.name" autoComplete="name" aria-invalid={!!errors.guestContact?.name} {...register("guestContact.name")} />
+                </Field>
+                <Field id="guestContact.phone" label={t.phone} error={err(errors.guestContact?.phone?.message)}>
+                  <Input id="guestContact.phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01012345678" aria-invalid={!!errors.guestContact?.phone} {...register("guestContact.phone")} />
+                </Field>
               </div>
-            </fieldset>
-          </CardContent>
-        </Card>
+              <Field id="guestContact.email" label={<>{t.email} {optional}</>} error={err(errors.guestContact?.email?.message)}>
+                <Input id="guestContact.email" type="email" autoComplete="email" dir="ltr" aria-invalid={!!errors.guestContact?.email} {...register("guestContact.email")} />
+              </Field>
+            </div>
+          )}
 
-        {(!isLoggedIn || fulfillmentType === "pickup") && (
-          <Card>
-            <CardContent className="space-y-4">
-              <h2 className="font-display text-lg font-bold text-on-surface">{dict.checkout.contactInfo}</h2>
-              {isLoggedIn && (
-                <p className="text-xs text-on-surface-variant">{t.pickupWho}</p>
-              )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="guestContact.name">{t.fullName}</Label>
-                  <Input id="guestContact.name" autoComplete="name" {...register("guestContact.name")} />
-                  {errors.guestContact?.name && <p className="mt-1 text-xs text-error">{err(errors.guestContact.name.message)}</p>}
-                </div>
-                <div>
-                  <Label htmlFor="guestContact.phone">{t.phone}</Label>
-                  <Input id="guestContact.phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01012345678" {...register("guestContact.phone")} />
-                  {errors.guestContact?.phone && <p className="mt-1 text-xs text-error">{err(errors.guestContact.phone.message)}</p>}
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="guestContact.email">{t.email}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                <Input id="guestContact.email" type="email" autoComplete="email" dir="ltr" {...register("guestContact.email")} />
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {fulfillmentType === "delivery" && (
-          <Card>
-            <CardContent className="space-y-4">
-              <h2 className="font-display text-lg font-bold text-on-surface">{dict.checkout.deliveryAddress}</h2>
-
+          {fulfillmentType === "delivery" && (
+            <div className={`space-y-4 ${isLoggedIn ? "" : "mt-4"}`}>
               {savedAddresses.length > 0 && (
                 <div className="space-y-2">
                   {savedAddresses.map((a) => (
-                    <label
+                    <OptionCard
                       key={a.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors ${
-                        addressMode === "saved" && addressId === a.id
-                          ? "border-primary bg-primary/5"
-                          : "border-outline-variant/60"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="addressPicker"
-                        className="mt-1"
-                        checked={addressMode === "saved" && addressId === a.id}
-                        onChange={() => {
-                          setAddressMode("saved");
-                          setValue("addressId", a.id, { shouldValidate: true });
-                          setValue("newAddress", undefined);
-                        }}
-                      />
-                      <span>
-                        <span className="block font-semibold text-on-surface">
-                          {a.label || a.recipientName}
-                          {a.isDefault && <span className="ms-2 text-xs font-normal text-on-surface-variant">({t.default})</span>}
-                        </span>
-                        <span className="block text-on-surface-variant">{formatAddressLine(a)}</span>
-                        <span className="block text-on-surface-variant">{a.phone}</span>
-                      </span>
-                    </label>
-                  ))}
-                  <label
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition-colors ${
-                      addressMode === "new" ? "border-primary bg-primary/5" : "border-outline-variant/60"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="addressPicker"
-                      checked={addressMode === "new"}
-                      onChange={() => {
-                        setAddressMode("new");
-                        setValue("addressId", undefined);
-                        setValue("newAddress", { isDefault: true } as CheckoutInput["newAddress"], { shouldValidate: true });
-                      }}
+                      title={`${a.label || a.recipientName}${a.isDefault ? ` (${t.default})` : ""}`}
+                      hint={[a.street, a.building, a.area, a.city, governorateLabel(a.governorate, locale), a.phone].filter(Boolean).join("، ")}
+                      input={<input type="radio" name="addressPicker" className="sr-only" checked={savedAddressId === a.id} onChange={() => setSavedAddressId(a.id)} />}
                     />
-                    <span className="font-semibold text-on-surface">{t.different}</span>
-                  </label>
-                  {errors.addressId && addressMode === "saved" && (
-                    <p className="mt-1 text-xs text-error">{err(errors.addressId.message)}</p>
-                  )}
+                  ))}
+                  <OptionCard
+                    title={t.different}
+                    input={<input type="radio" name="addressPicker" className="sr-only" checked={savedAddressId === null} onChange={() => setSavedAddressId(null)} />}
+                  />
                 </div>
               )}
 
-              {addressMode === "new" && (
-              <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="newAddress.recipientName">{t.recipient}</Label>
-                  <Input id="newAddress.recipientName" autoComplete="name" {...register("newAddress.recipientName")} />
-                  {errors.newAddress?.recipientName && (
-                    <p className="mt-1 text-xs text-error">{err(errors.newAddress.recipientName.message)}</p>
+              {savedAddressId === null && (
+                <>
+                  {isLoggedIn && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field id="newAddress.recipientName" label={t.recipient} error={err(errors.newAddress?.recipientName?.message)}>
+                        <Input id="newAddress.recipientName" autoComplete="name" aria-invalid={!!errors.newAddress?.recipientName} {...register("newAddress.recipientName")} />
+                      </Field>
+                      <Field id="newAddress.phone" label={t.phone} error={err(errors.newAddress?.phone?.message)}>
+                        <Input id="newAddress.phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01012345678" aria-invalid={!!errors.newAddress?.phone} {...register("newAddress.phone")} />
+                      </Field>
+                    </div>
                   )}
-                </div>
-                <div>
-                  <Label htmlFor="newAddress.phone">{t.phone}</Label>
-                  <Input id="newAddress.phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01012345678" {...register("newAddress.phone")} />
-                  {errors.newAddress?.phone && <p className="mt-1 text-xs text-error">{err(errors.newAddress.phone.message)}</p>}
-                </div>
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <Label htmlFor="newAddress.governorate">{t.governorate}</Label>
-                  {governorates.length > 0 ? (
-                    <select
-                      id="newAddress.governorate"
-                      {...register("newAddress.governorate")}
-                      defaultValue=""
-                      className="flex h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-base text-on-surface md:text-sm"
-                    >
-                      <option value="" disabled>
-                        {t.select}
-                      </option>
-                      {governorates.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <Input id="newAddress.governorate" {...register("newAddress.governorate")} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field id="newAddress.governorate" label={t.governorate} error={err(errors.newAddress?.governorate?.message)}>
+                      {governorates.length > 0 ? (
+                        <select
+                          id="newAddress.governorate"
+                          aria-invalid={!!errors.newAddress?.governorate}
+                          {...register("newAddress.governorate")}
+                          className="flex h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-base text-on-surface focus:outline-none focus:ring-2 focus:ring-[#57392D]/60 md:text-sm"
+                        >
+                          <option value="" disabled>
+                            {t.select}
+                          </option>
+                          {governorates.map((g) => (
+                            <option key={g} value={g}>
+                              {governorateLabel(g, locale)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <Input id="newAddress.governorate" autoComplete="address-level1" aria-invalid={!!errors.newAddress?.governorate} {...register("newAddress.governorate")} />
+                      )}
+                    </Field>
+                    <Field id="newAddress.area" label={<>{t.area} {optional}</>}>
+                      <Input id="newAddress.area" {...register("newAddress.area")} />
+                    </Field>
+                  </div>
+                  <Field id="newAddress.street" label={t.street} error={err(errors.newAddress?.street?.message)}>
+                    <Input id="newAddress.street" autoComplete="street-address" aria-invalid={!!errors.newAddress?.street} {...register("newAddress.street")} />
+                  </Field>
+                  <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                    {(["building", "floor", "apartment"] as const).map((name) => (
+                      <Field key={name} id={`newAddress.${name}`} label={t[name]}>
+                        <Input id={`newAddress.${name}`} {...register(`newAddress.${name}`)} />
+                      </Field>
+                    ))}
+                  </div>
+                  <Field id="newAddress.landmark" label={<>{t.landmark} {optional}</>}>
+                    <Input id="newAddress.landmark" {...register("newAddress.landmark")} />
+                  </Field>
+                  {isLoggedIn && (
+                    <label className="flex min-h-11 items-center gap-2 text-sm text-on-surface">
+                      <input type="checkbox" {...register("newAddress.isDefault")} className="h-5 w-5 accent-[#57392D]" />
+                      {t.saveAddress}
+                    </label>
                   )}
-                  {errors.newAddress?.governorate && (
-                    <p className="mt-1 text-xs text-error">{err(errors.newAddress.governorate.message)}</p>
-                  )}
-                </div>
-                <div>
-                  <Label htmlFor="newAddress.city">{t.city}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                  <Input id="newAddress.city" autoComplete="address-level2" {...register("newAddress.city")} />
-                </div>
-                <div>
-                  <Label htmlFor="newAddress.area">{t.area}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                  <Input id="newAddress.area" {...register("newAddress.area")} />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="newAddress.street">{t.street}</Label>
-                <Input id="newAddress.street" autoComplete="street-address" {...register("newAddress.street")} />
-                {errors.newAddress?.street && <p className="mt-1 text-xs text-error">{err(errors.newAddress.street.message)}</p>}
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <Label htmlFor="newAddress.building">{t.building}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                  <Input id="newAddress.building" {...register("newAddress.building")} />
-                </div>
-                <div>
-                  <Label htmlFor="newAddress.floor">{t.floor}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                  <Input id="newAddress.floor" {...register("newAddress.floor")} />
-                </div>
-                <div>
-                  <Label htmlFor="newAddress.apartment">{t.apartment}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                  <Input id="newAddress.apartment" {...register("newAddress.apartment")} />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="newAddress.landmark">{t.landmark}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
-                <Input id="newAddress.landmark" {...register("newAddress.landmark")} />
-              </div>
-              <label className="flex items-center gap-2 text-sm text-on-surface">
-                <input
-                  type="checkbox"
-                  defaultChecked
-                  {...register("newAddress.isDefault")}
-                  className="h-4 w-4 rounded border-outline-variant"
+                </>
+              )}
+            </div>
+          )}
+        </Section>
+
+        <Section step={3} title={dict.checkout.paymentMethod}>
+          {blocked && <p role="alert" className="text-sm text-error">{t.noMethods}</p>}
+          <div className="space-y-3">
+            {paymentMethods.map((m) => (
+              <OptionCard
+                key={m.code}
+                icon={METHOD_ICONS[m.code]}
+                title={t.methods[m.code] ?? m.name}
+                hint={t.methodHints[m.code]}
+                input={<input type="radio" value={m.code} className="sr-only" {...register("paymentMethodCode")} />}
+              />
+            ))}
+          </div>
+
+          {paymentMethodCode === "instapay" && !blocked && (
+            <ol className="mt-4 space-y-5 rounded-2xl bg-[#FAECD2] p-4 text-sm text-[#3A261E] sm:p-5">
+              <li>
+                <p className="font-semibold">
+                  1. {t.step1} <span className="whitespace-nowrap font-bold text-black">{money(preview.grandTotalCents)}</span> {t.step1To}
+                </p>
+                <InstapayNumber number={instapayDetails.number} name={instapayDetails.name} />
+              </li>
+              <li>
+                <p className="mb-2 font-semibold">2. {t.step2}</p>
+                <InstapayProofUpload
+                  invalid={!!errors.paymentProofMediaId}
+                  onUploaded={(id) => {
+                    setProofId(id);
+                    if (id) clearErrors("paymentProofMediaId");
+                  }}
                 />
-                {t.saveAddress}
-              </label>
-              </>
-              )}
-            </CardContent>
-          </Card>
-        )}
+                {errors.paymentProofMediaId && <p role="alert" className="mt-2 text-xs text-error">{err(errors.paymentProofMediaId.message)}</p>}
+                <p className="mt-2 text-xs text-[#6F5D4E]">{t.proofRequired}</p>
+              </li>
+            </ol>
+          )}
+        </Section>
 
-        <Card>
-          <CardContent className="space-y-4">
-            <h2 className="font-display text-lg font-bold text-on-surface">{dict.checkout.discountCode}</h2>
+        <details className="group rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 text-sm font-semibold text-on-surface sm:px-6 [&::-webkit-details-marker]:hidden">
+            <Tag size={18} className="text-[#57392D]" aria-hidden="true" />
+            {t.haveCode}
+            <ChevronDown size={18} className="ms-auto transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="px-5 pb-5 sm:px-6">
             <div className="flex gap-2">
               <Input
                 aria-label={dict.checkout.discountCode}
                 placeholder={t.codeExample}
-                {...register("discountCode", {
-                  onChange: (e) => {
-                    const upper = e.target.value.toUpperCase();
-                    if (upper !== e.target.value) e.target.value = upper;
-                  },
-                })}
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    applyDiscountCode();
-                  }
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  setAppliedCode(code.trim() || undefined);
                 }}
                 className="flex-1"
               />
-              <Button type="button" variant="outline" onClick={applyDiscountCode} disabled={applyingDiscount || !discountCode?.trim()}>
-                {applyingDiscount ? "…" : t.apply}
+              <Button type="button" variant="outline" onClick={() => setAppliedCode(code.trim() || undefined)} disabled={previewPending || (!code.trim() && !appliedCode)}>
+                {t.apply}
               </Button>
             </div>
-            {appliedCode && !preview.discountError && preview.discountTotalCents > 0 && (
-              <p className="text-xs text-secondary">{t.applied} {appliedCode}</p>
-            )}
-            {preview.discountError && <p className="text-xs text-error">{err(preview.discountError)}</p>}
-          </CardContent>
-        </Card>
+            <p aria-live="polite" className="text-xs">
+              {appliedCode && !previewPending && preview.discountError && <span className="mt-2 block text-error">{err(preview.discountError)}</span>}
+              {appliedCode && !previewPending && !preview.discountError && preview.discountTotalCents > 0 && (
+                <span className="mt-2 block text-[#2e7d32]">{t.applied} {appliedCode}</span>
+              )}
+            </p>
+          </div>
+        </details>
 
-        <Card>
-          <CardContent className="space-y-3">
-            <fieldset>
-              <legend className="font-display text-lg font-bold text-on-surface">{dict.checkout.paymentMethod}</legend>
-              <div className="mt-3 space-y-3">
-                {paymentMethods.length === 0 && <p role="alert" className="text-sm text-error">{t.noMethods}</p>}
-                {paymentMethods.map((m) => (
-                  <label key={m.code} className="flex items-center gap-2 text-sm">
-                    <input type="radio" value={m.code} {...register("paymentMethodCode")} /> {t.methods[m.code] ?? m.name}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            {paymentMethodCode === "instapay" && (
-              <div className="mt-4 space-y-4 rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-4">
-                {instapayDetails.number ? (
-                  <div className="text-sm">
-                    <p className="font-semibold text-on-surface">{t.sendTo}</p>
-                    <p className="mt-1 text-on-surface-variant">
-                      {instapayDetails.number}
-                      {instapayDetails.name ? ` — ${instapayDetails.name}` : ""}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-on-surface-variant">
-                    {t.instapayMissing}
-                  </p>
-                )}
-
-                <div>
-                  <p className="mb-2 text-sm font-semibold text-on-surface">
-                    {t.uploadProof} <span className="text-error">*</span>
-                  </p>
-                  <InstapayProofUpload onUploaded={(id) => setValue("paymentProofMediaId", id ?? undefined, { shouldValidate: true })} />
-                  <p className="mt-2 text-xs text-on-surface-variant">
-                    {t.proofRequired}
-                  </p>
-                  {errors.paymentProofMediaId && (
-                    <p className="mt-1 text-xs text-error">{err(errors.paymentProofMediaId.message)}</p>
-                  )}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={isSubmitting || paymentMethods.length === 0 || (paymentMethodCode === "instapay" && !paymentProofMediaId)}
-        >
-          {isSubmitting ? "…" : dict.checkout.placeOrder}
-        </Button>
+        {hasErrors && <p role="alert" className="text-sm font-semibold text-error">{t.check}</p>}
       </form>
 
-      <div
-        className="hidden h-fit rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-6 lg:sticky lg:top-[calc(var(--nav-offset,60px)+16px)] lg:block lg:max-h-[calc(100vh-var(--nav-offset,60px)-32px)] lg:overflow-y-auto"
-      >
+      {/* Desktop: summary and the order button stay beside the form. */}
+      <aside className="hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-6 lg:sticky lg:top-[calc(var(--nav-offset,60px)+16px)] lg:block lg:max-h-[calc(100vh-var(--nav-offset,60px)-32px)] lg:overflow-y-auto">
         <h2 className="mb-4 font-display text-lg font-bold text-on-surface">{dict.checkout.orderSummary}</h2>
-        {summaryBody}
+        {summary}
+        {submitButton("mt-5 w-full")}
+      </aside>
+
+      {/* Phones and tablets: total and order button pinned to the bottom, opening up into the summary. */}
+      <div data-dock="lg" className={`fixed inset-x-0 bottom-0 border-t border-[#57392D]/15 bg-white shadow-[0_-8px_24px_-8px_rgba(28,18,14,0.25)] lg:hidden ${summaryOpen ? "z-[45]" : "z-40"}`}>
+        {summaryOpen && (
+          <div id="checkout-summary" className="max-h-[55vh] overflow-y-auto border-b border-outline-variant/60 p-4">
+            {summary}
+          </div>
+        )}
+        <div className="mx-auto flex h-[4.75rem] max-w-3xl items-center gap-4 px-4">
+          <button type="button" onClick={() => setSummaryOpen((v) => !v)} aria-expanded={summaryOpen} aria-controls="checkout-summary" className="min-w-0 shrink-0 text-start">
+            <span className="flex items-center gap-1 text-xs text-on-surface-variant">
+              {t.itemsCount} {itemCount}
+              {summaryOpen ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
+            </span>
+            <span className={`block whitespace-nowrap text-lg font-bold text-on-surface ${previewPending ? "opacity-60" : ""}`}>{money(preview.grandTotalCents)}</span>
+          </button>
+          {submitButton("min-w-0 flex-1")}
+        </div>
       </div>
+    </div>
+  );
+}
+
+function Section({ step, title, children }: { step: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-5 sm:p-6">
+      <h2 className="mb-4 flex items-center gap-3 font-display text-lg font-bold text-on-surface">
+        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#57392D] text-sm font-semibold text-white">
+          {step}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Field({ id, label, error, children }: { id: string; label: React.ReactNode; error?: string | null; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 [&_[aria-invalid=true]]:border-error">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {error && <p className="mt-1 text-xs text-error">{error}</p>}
+    </div>
+  );
+}
+
+/** A radio shown as a card; the input itself is visually hidden but keeps keyboard and screen-reader behaviour. */
+function OptionCard({ icon: Icon, title, hint, input }: { icon?: LucideIcon; title: string; hint?: string; input: React.ReactElement }) {
+  return (
+    <label className="group relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-outline-variant/60 p-3 transition-colors has-[:checked]:border-[#57392D] has-[:checked]:bg-[#FFF3E4] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#57392D]/50 sm:p-4">
+      {input}
+      {Icon && (
+        <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFE2C6] text-[#57392D] min-[420px]:flex">
+          <Icon size={22} aria-hidden="true" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-on-surface sm:text-base">{title}</span>
+        {hint && <span className="mt-0.5 block text-xs leading-relaxed text-on-surface-variant">{hint}</span>}
+      </span>
+      <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-outline-variant text-transparent group-has-[:checked]:border-[#57392D] group-has-[:checked]:bg-[#57392D] group-has-[:checked]:text-white">
+        <Check size={12} strokeWidth={3} />
+      </span>
+    </label>
+  );
+}
+
+function InstapayNumber({ number, name }: { number: string; name: string }) {
+  const t = useUi().checkout;
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(number);
+    } catch {
+      // The clipboard API needs https; this older way also works on a plain http address.
+      const field = document.createElement("textarea");
+      field.value = number;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.append(field);
+      field.select();
+      const done = document.execCommand("copy");
+      field.remove();
+      if (!done) return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-white p-3">
+      <span className="min-w-0">
+        <span dir="ltr" className="block select-all text-lg font-bold tracking-wide text-black">{number}</span>
+        {name && <span className="block truncate text-xs text-[#6F5D4E]">{name}</span>}
+      </span>
+      <button type="button" onClick={copy} className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-[#57392D] px-4 text-sm font-semibold text-[#57392D] hover:bg-[#FFF3E4]">
+        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+        <span aria-live="polite">{copied ? t.copied : t.copy}</span>
+      </button>
     </div>
   );
 }

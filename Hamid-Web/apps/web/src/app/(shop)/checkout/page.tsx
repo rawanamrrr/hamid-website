@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db, paymentMethods, users } from "@hamid/db";
 import { getCart } from "@/lib/cart/queries";
 import { getSessionUser } from "@/lib/auth/rbac";
@@ -21,7 +21,7 @@ export default async function CheckoutPage() {
   const [cart, user, methods, dict, governorateFees, instapayDetails, guestCheckoutEnabled] = await Promise.all([
     getCart(locale),
     getSessionUser(),
-    db.select().from(paymentMethods).where(eq(paymentMethods.isActive, true)),
+    db.select().from(paymentMethods).where(eq(paymentMethods.isActive, true)).orderBy(asc(paymentMethods.sortOrder)),
     getDict(),
     getGovernorateFees(),
     getInstapayDetails(),
@@ -43,14 +43,17 @@ export default async function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-12 md:px-16 md:py-16">
-      <h1 className="mb-8 font-display text-3xl font-bold text-on-surface">{dict.checkout.title}</h1>
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-5 md:px-10 md:py-14">
+      <h1 className="mb-6 font-display text-3xl font-bold text-on-surface">{dict.checkout.title}</h1>
       <CheckoutForm
         isLoggedIn={!!user}
         accountContact={accountContact}
         savedAddresses={savedAddresses}
         instapayDetails={instapayDetails}
-        paymentMethods={methods.map((m) => ({ code: m.code, name: m.name }))}
+        paymentMethods={methods
+          // Without a number there is nowhere to transfer to.
+          .filter((m) => m.code !== "instapay" || instapayDetails.number)
+          .map((m) => ({ code: m.code, name: m.name }))}
         dict={dict}
         locale={locale}
         cartLines={cart.lines}

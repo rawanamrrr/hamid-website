@@ -1,12 +1,15 @@
-import { db, settings } from "@hamid/db";
+import { db, paymentMethods, settings } from "@hamid/db";
 import { withDbTimeout } from "@/lib/db-timeout";
 import { SettingsForm } from "@/components/admin/settings/settings-form";
 import type { GovernorateFee } from "@/lib/settings/actions";
 
 export default async function AdminSettingsPage() {
-  const rows = await withDbTimeout(db.select().from(settings)).catch(() => null);
+  const [rows, methods] = await Promise.all([
+    withDbTimeout(db.select().from(settings)).catch(() => null),
+    withDbTimeout(db.select().from(paymentMethods)).catch(() => null),
+  ]);
 
-  if (rows === null) {
+  if (rows === null || methods === null) {
     return (
       <div>
         <h1 className="mb-6 font-display text-2xl font-bold text-on-surface">Settings</h1>
@@ -18,6 +21,8 @@ export default async function AdminSettingsPage() {
   }
 
   const find = (group: string, key: string) => rows.find((r) => r.group === group && r.key === key)?.value;
+
+  const isMethodActive = (code: string) => methods.some((m) => m.code === code && m.isActive);
 
   const siteName = (find("site", "name") as { en?: string; ar?: string } | undefined) ?? {};
   const rawFees = find("checkout", "governorate_fees");
@@ -38,6 +43,8 @@ export default async function AdminSettingsPage() {
           notificationEmail: (find("notifications", "email") as string) ?? "zeyad5zoks@gmail.com",
           taxEnabled: Boolean(find("checkout", "tax_enabled")),
           guestCheckoutEnabled: find("checkout", "guest_checkout_enabled") !== false,
+          cashOnDeliveryEnabled: isMethodActive("cash_on_delivery"),
+          instapayEnabled: isMethodActive("instapay"),
           instapayNumber: (find("checkout", "instapay_number") as string) ?? "",
           instapayName: (find("checkout", "instapay_name") as string) ?? "",
         }}

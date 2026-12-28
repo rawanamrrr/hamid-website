@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { db, settings } from "@hamid/db";
+import { revalidatePath, updateTag } from "next/cache";
+import { db, paymentMethods, settings } from "@hamid/db";
 import { guardPermission, type ActionResult } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/activity/log";
+import { SETTINGS_TAG } from "./tag";
 
 export interface GovernorateFee {
   name: string;
@@ -19,6 +20,8 @@ export interface SiteSettingsInput {
   notificationEmail: string;
   taxEnabled: boolean;
   guestCheckoutEnabled: boolean;
+  cashOnDeliveryEnabled: boolean;
+  instapayEnabled: boolean;
   instapayNumber: string;
   instapayName: string;
 }
@@ -28,6 +31,11 @@ async function upsertSetting(group: string, key: string, value: unknown) {
     .insert(settings)
     .values({ group, key, value })
     .onDuplicateKeyUpdate({ set: { value } });
+}
+
+/** Creates the row when it is missing: checkout offers only methods that exist and are active. */
+async function upsertPaymentMethod(code: string, name: string, isActive: boolean, sortOrder: number) {
+  await db.insert(paymentMethods).values({ code, name, isActive, sortOrder }).onDuplicateKeyUpdate({ set: { isActive } });
 }
 
 export async function updateSiteSettingsAction(input: SiteSettingsInput): Promise<ActionResult> {
@@ -43,6 +51,10 @@ export async function updateSiteSettingsAction(input: SiteSettingsInput): Promis
     return { error: "Notification email is not a valid email address." };
   }
 
+  if (input.instapayEnabled && !input.instapayNumber.trim()) {
+    return { error: "Enter the InstaPay number, or turn InstaPay off." };
+  }
+
   await Promise.all([
     upsertSetting("site", "name", { en: input.siteNameEn, ar: input.siteNameAr }),
     upsertSetting("site", "currency", input.currency),
@@ -53,9 +65,12 @@ export async function updateSiteSettingsAction(input: SiteSettingsInput): Promis
     upsertSetting("checkout", "guest_checkout_enabled", input.guestCheckoutEnabled),
     upsertSetting("checkout", "instapay_number", input.instapayNumber.trim()),
     upsertSetting("checkout", "instapay_name", input.instapayName.trim()),
+    upsertPaymentMethod("cash_on_delivery", "Cash on Delivery", input.cashOnDeliveryEnabled, 1),
+    upsertPaymentMethod("instapay", "InstaPay", input.instapayEnabled, 2),
   ]);
 
   await logActivity({ actorUserId: Number(guard.id), action: "settings.updated", entityType: "settings" });
+  updateTag(SETTINGS_TAG);
   revalidatePath("/admin/settings");
   revalidatePath("/checkout");
   return { success: true };

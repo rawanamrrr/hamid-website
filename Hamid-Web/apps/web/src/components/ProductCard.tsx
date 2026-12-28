@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { addToCartAction } from "@/lib/cart/actions";
+import { addToCart } from "@/lib/cart/add-to-cart";
 import { notifyAddedToCart } from "@/lib/cart/added-to-cart-bus";
 import { ShoppingCart, Check } from "lucide-react";
 import { useErrorText, useUi } from "@/components/site/locale-provider";
@@ -47,7 +47,7 @@ export default function ProductCard({
     if (!productId) return;
     setError(null);
     startTransition(async () => {
-      const res = await addToCartAction(productId, 1);
+      const res = await addToCart(productId, 1);
       if ("error" in res) {
         setError(res.error);
         setTimeout(() => setError(null), 3000);

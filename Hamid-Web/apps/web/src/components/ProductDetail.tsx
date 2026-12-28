@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Minus, Plus, ShoppingCart } from "lucide-react";
-import { addToCartAction } from "@/lib/cart/actions";
+import { addToCart } from "@/lib/cart/add-to-cart";
 import { notifyAddedToCart } from "@/lib/cart/added-to-cart-bus";
 import { useErrorText, useUi } from "@/components/site/locale-provider";
 import { SwipeSlides, useSlides } from "@/components/site/swipe-slides";
@@ -45,7 +45,7 @@ export function ProductDetail({
   function handleAddToCart() {
     setError(null);
     startTransition(async () => {
-      const res = await addToCartAction(product.id, quantity);
+      const res = await addToCart(product.id, quantity);
       if ("error" in res) {
         setError(res.error);
         return;

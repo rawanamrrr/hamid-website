@@ -28,6 +28,8 @@ export function SettingsForm({ initial }: { initial: SiteSettingsInput }) {
       notificationEmail: String(formData.get("notificationEmail")),
       taxEnabled: formData.get("taxEnabled") === "on",
       guestCheckoutEnabled: formData.get("guestCheckoutEnabled") === "on",
+      cashOnDeliveryEnabled: formData.get("cashOnDeliveryEnabled") === "on",
+      instapayEnabled: formData.get("instapayEnabled") === "on",
       instapayNumber: String(formData.get("instapayNumber")),
       instapayName: String(formData.get("instapayName")),
     });
@@ -155,11 +157,19 @@ export function SettingsForm({ initial }: { initial: SiteSettingsInput }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>InstaPay account</CardTitle>
+          <CardTitle>Payment methods</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <label className="flex items-center gap-2 text-sm text-on-surface">
+            <input type="checkbox" name="cashOnDeliveryEnabled" defaultChecked={initial.cashOnDeliveryEnabled} className="h-4 w-4 rounded border-outline-variant" />
+            Cash on delivery
+          </label>
+          <label className="flex items-center gap-2 text-sm text-on-surface">
+            <input type="checkbox" name="instapayEnabled" defaultChecked={initial.instapayEnabled} className="h-4 w-4 rounded border-outline-variant" />
+            InstaPay
+          </label>
           <p className="text-xs text-on-surface-variant">
-            Shown to customers at checkout when they choose InstaPay, so they know where to send the payment.
+            The number below is shown to customers at checkout when they choose InstaPay, so they know where to send the payment.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>

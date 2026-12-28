@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { formatMoney, toCents } from "@hamid/core";
@@ -9,6 +10,8 @@ import { InstapayUpload } from "@/components/checkout/instapay-upload";
 import { buildMetadata } from "@/lib/site";
 import { UI } from "@/lib/i18n/ui";
 import { META } from "@/lib/content/pages";
+import { whatsappUrl } from "@/lib/contact-info";
+import { WhatsAppIcon } from "@/components/site/whatsapp-icon";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -116,6 +119,12 @@ export default async function OrderConfirmationPage({ params }: { params: Promis
             <span>{dict.checkout.total}</span>
             <span>{money(order.grandTotal)}</span>
           </div>
+          {payment && (
+            <div className="flex justify-between text-on-surface-variant">
+              <span>{dict.checkout.paymentMethod}</span>
+              <span>{UI[locale].checkout.methods[payment.methodCode] ?? payment.methodName}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -129,6 +138,25 @@ export default async function OrderConfirmationPage({ params }: { params: Promis
           {ui.proofSubmitted}
         </p>
       )}
+      {payment?.methodCode === "cash_on_delivery" && payment.status === "pending" && order.status !== "cancelled" && (
+        <p className="mt-6 text-sm text-on-surface-variant">
+          {ui.payCash} <span className="font-semibold text-on-surface">{money(order.grandTotal)}</span>
+        </p>
+      )}
+
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <a
+          href={whatsappUrl(`السلام عليكم، بسأل عن طلبي رقم ${order.orderNumber}.`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#57392D] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#412B22]"
+        >
+          <WhatsAppIcon className="h-5 w-5" /> {ui.askWhatsapp}
+        </a>
+        <Link href="/store" className="flex h-12 items-center justify-center rounded-full border border-[#57392D] px-6 text-sm font-semibold text-[#57392D] transition-colors hover:bg-[#FAECD2]">
+          {ui.keepShopping}
+        </Link>
+      </div>
     </div>
   );
 }

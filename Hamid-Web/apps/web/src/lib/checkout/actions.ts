@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { redirect } from "next/navigation";
 import { eq, and, gte, count, sql } from "drizzle-orm";
 import {
   db,
@@ -20,6 +22,7 @@ import {
   carts,
   cartItems,
   settings,
+  media,
 } from "@hamid/db";
 import {
   checkoutSchema,
@@ -37,8 +40,12 @@ import { getAutoDiscounts, getDiscountByCode } from "@/lib/discounts/resolve";
 import { getGuestCartToken, clearGuestCartCookie } from "@/lib/cart/guest-token";
 import type { ActionResult } from "@/lib/auth/rbac";
 import { sendEmail } from "@/lib/email/mailer";
-import { getGovernorateFees, getNotificationEmail, isGuestCheckoutEnabled } from "@/lib/settings/queries";
+import { getGovernorateFees, getInstapayDetails, getNotificationEmail, isGuestCheckoutEnabled } from "@/lib/settings/queries";
 import { formatMoney } from "@hamid/core";
+import { getLocale } from "@/lib/i18n";
+
+/** Stock ran out between loading the page and placing the order; the message is safe to show. */
+class OutOfStockError extends Error {}
 
 /**
  * Delivery fee for a governorate: the per-governorate table from Admin →
@@ -68,7 +75,15 @@ async function computeCheckoutPricing(
   const session = await auth();
   const userId = session?.user ? Number(session.user.id) : null;
 
-  const cart = await getCart();
+  // The names in the visitor's language are what gets stored on the order.
+  const locale = await getLocale();
+  // Together, not one after the other: each is a round trip to a remote database.
+  const [cart, autoDiscounts, codeDiscount, deliveryFeeCents] = await Promise.all([
+    getCart(locale),
+    getAutoDiscounts(),
+    discountCode ? getDiscountByCode(discountCode) : null,
+    fulfillmentType === "delivery" ? getDeliveryFeeCents(governorate) : 0,
+  ]);
 
   const lines: CartLineLike[] = cart.lines.map((l) => ({
     productId: l.productId,
@@ -76,12 +91,6 @@ async function computeCheckoutPricing(
     unitPriceCents: l.unitPriceCents,
     quantity: l.quantity,
   }));
-
-  const autoDiscounts = await getAutoDiscounts();
-  let codeDiscount: Awaited<ReturnType<typeof getDiscountByCode>> = null;
-  if (discountCode) {
-    codeDiscount = await getDiscountByCode(discountCode);
-  }
 
   let userRedemptionCount = 0;
   if (codeDiscount && userId) {
@@ -98,7 +107,6 @@ async function computeCheckoutPricing(
     codeDiscount ? { discount: codeDiscount, userRedemptionCount } : null,
   );
 
-  const deliveryFeeCents = fulfillmentType === "delivery" ? await getDeliveryFeeCents(governorate) : 0;
   const totals = computeOrderTotals({
     subtotalCents: discountResult.subtotalCents,
     discountTotalCents: discountResult.discountTotalCents,
@@ -123,13 +131,11 @@ export async function previewOrderTotalsAction(
   discountCode: string | undefined,
   governorate?: string | null,
 ): Promise<ActionResult<CheckoutTotalsPreview>> {
-  const cart = await getCart();
+  const code = discountCode?.trim() || undefined;
+  const { cart, codeDiscount, discountResult, totals } = await computeCheckoutPricing(fulfillmentType, code, governorate);
   if (cart.lines.length === 0) {
     return { success: true, data: { subtotalCents: 0, discountTotalCents: 0, deliveryFeeCents: 0, taxTotalCents: 0, grandTotalCents: 0 } };
   }
-
-  const code = discountCode?.trim() || undefined;
-  const { codeDiscount, discountResult, totals } = await computeCheckoutPricing(fulfillmentType, code, governorate);
   const discountError = code ? (codeDiscount ? discountResult.codeError : "This discount code doesn't exist.") : undefined;
 
   return {
@@ -182,7 +188,8 @@ async function resolveOrCreateGuestCustomer(contact: { name: string; phone: stri
   return customerRow.id;
 }
 
-export async function placeOrderAction(input: CheckoutInput): Promise<ActionResult<{ orderNumber: string }>> {
+/** Redirects to the order page on success, so it only ever returns an error. */
+export async function placeOrderAction(input: CheckoutInput): Promise<{ error: string }> {
   const parsed = checkoutSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid checkout details." };
   const data = parsed.data;
@@ -219,6 +226,16 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
 
   const [method] = await db.select().from(paymentMethods).where(and(eq(paymentMethods.code, data.paymentMethodCode), eq(paymentMethods.isActive, true))).limit(1);
   if (!method) return { error: "Selected payment method is not available." };
+  if (data.paymentMethodCode === "instapay") {
+    if (!(await getInstapayDetails()).number) return { error: "Selected payment method is not available." };
+    // Only a screenshot uploaded through checkout counts, not any media id.
+    const [proof] = await db
+      .select({ id: media.id })
+      .from(media)
+      .where(and(eq(media.id, data.paymentProofMediaId ?? 0), eq(media.folder, "payment-proofs"), eq(media.isPrivate, true)))
+      .limit(1);
+    if (!proof) return { error: "Please upload your InstaPay payment screenshot." };
+  }
 
   let customerId: number | null = null;
   if (userId) {
@@ -347,7 +364,7 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
         .set({ stockQty: sql`${storeProducts.stockQty} - ${line.quantity}` })
         .where(and(eq(storeProducts.id, line.productId), gte(storeProducts.stockQty, line.quantity)));
       if (result.affectedRows === 0) {
-        throw new Error(`${line.name} no longer has enough stock.`);
+        throw new OutOfStockError(`${line.name} no longer has enough stock.`);
       }
     }
 
@@ -359,24 +376,30 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
     return orderRow.id;
   });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Could not place your order. Please try again." };
+    if (err instanceof OutOfStockError) return { error: err.message };
+    console.error("placeOrderAction failed:", err);
+    return { error: "Could not place your order. Please try again." };
   }
 
   if (!customerId) await clearGuestCartCookie();
 
   const recipientEmail = session?.user?.email ?? data.guestContact?.email;
   const recipientName = session?.user?.name ?? data.guestContact?.name ?? "there";
+
+  // Emails go out after the response, so a slow mail server never holds up the customer.
+  after(async () => {
   if (recipientEmail) {
     const itemsHtml = cart.lines
       .map((l) => `<li>${l.name} × ${l.quantity} — ${formatMoney(l.lineTotalCents)}</li>`)
       .join("");
     const itemsText = cart.lines.map((l) => `- ${l.name} x${l.quantity} — ${formatMoney(l.lineTotalCents)}`).join("\n");
+    // The order is already saved: a mail failure must not look like a failed order.
     await sendEmail({
       to: recipientEmail,
       subject: `Order confirmed — ${orderNumber}`,
       text: `Hello ${recipientName},\n\nThanks for your order! Your order ${orderNumber} has been received.\n\n${itemsText}\n\nTotal: ${formatMoney(toCents(totals.grandTotal))}\n\nTrack it at: ${(process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "")}/order/${orderNumber}`,
       html: `<p>Hello ${recipientName},</p><p>Thanks for your order! Your order <strong>${orderNumber}</strong> has been received.</p><ul>${itemsHtml}</ul><p>Total: <strong>${formatMoney(toCents(totals.grandTotal))}</strong></p><p><a href="${(process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "")}/order/${orderNumber}">Track your order</a></p>`,
-    });
+    }).catch((err) => console.error("Order confirmation email failed:", err));
   }
 
   // Admin alert — configurable address in Admin → Settings. Never let a mail
@@ -398,6 +421,9 @@ export async function placeOrderAction(input: CheckoutInput): Promise<ActionResu
   } catch (err) {
     console.error("Admin order notification failed:", err);
   }
+  });
 
-  return { success: true, data: { orderNumber } };
+  // Redirecting here, not in the browser: the cart is empty now, and re-rendering
+  // the checkout page would send the customer to the empty cart instead.
+  redirect(`/${await getLocale()}/order/${orderNumber}`);
 }
