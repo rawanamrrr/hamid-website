@@ -1,0 +1,27 @@
+/* DIVO, Digitiva's assistant. His own colours (DIVO.md), kept apart from the shop's theme. */
+.divo-stage {
+  background: radial-gradient(120% 130% at 22% 40%, #0f3f78 0%, #06204a 38%, #010a24 78%);
+}
+.divo-face {
+  /* The renders sit on their own navy; fading the edge hides the square. */
+  mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  animation: divo-float 4.5s ease-in-out infinite;
+}
+.divo-face img { animation: divo-fade 0.22s ease-out; }
+.divo-panel { animation: divo-in 0.2s ease-out; }
+.divo-ring { outline: 4px solid rgb(17 162 235 / 0.4); animation: divo-pulse 1.6s ease-in-out infinite; }
+.divo-dot { animation: divo-dot 1.1s ease-in-out infinite; }
+.divo-panel [lang="ar"], .divo-note[lang="ar"], .divo-panel[lang="ar"] {
+  font-family: var(--font-arabic-display), var(--font-cairo), "Inter", sans-serif;
+  letter-spacing: 0;
+}
+
+@keyframes divo-float { 50% { transform: translateY(-4px); } }
+@keyframes divo-fade { from { opacity: 0; } }
+@keyframes divo-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes divo-pulse { 50% { outline-color: transparent; } }
+@keyframes divo-dot { 50% { opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .divo-face, .divo-face img, .divo-panel, .divo-ring, .divo-dot { animation: none; }
+}

@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { LogOut, Menu } from "lucide-react";
+import { CircleUserRound, LogOut, Menu } from "lucide-react";
 import { logoutAction } from "@/lib/auth/actions";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { DivoButton } from "./divo/divo-widget";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
 export function AdminTopbar({
@@ -31,11 +32,16 @@ export function AdminTopbar({
           <span className="font-display text-sm font-bold text-on-surface">{dict.brandName}</span>
         </Link>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
+        <DivoButton locale={locale} />
         <LanguageSwitcher locale={locale} className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant" />
-        <Link href="/admin/account" className="rounded-lg px-2 py-1 text-end hover:bg-surface-container" title={dict.myAccount}>
-          <p className="text-sm font-semibold text-on-surface">{name}</p>
-          <p className="text-xs text-on-surface-variant">{email}</p>
+        <Link href="/admin/account" className="rounded-lg px-2 py-1 text-end hover:bg-surface-container" title={dict.myAccount} aria-label={dict.myAccount}>
+          {/* On a phone the name and email would push the logout button off the screen. */}
+          <CircleUserRound size={20} className="text-on-surface-variant sm:hidden" />
+          <span className="hidden sm:block">
+            <span className="block text-sm font-semibold text-on-surface">{name}</span>
+            <span className="block text-xs text-on-surface-variant">{email}</span>
+          </span>
         </Link>
         <form action={logoutAction}>
           <button

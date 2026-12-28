@@ -19,6 +19,7 @@ export default async function AdminActivityPage({
         action: activityLogs.action,
         entityType: activityLogs.entityType,
         entityId: activityLogs.entityId,
+        changes: activityLogs.changes,
         createdAt: activityLogs.createdAt,
         actorName: users.fullName,
       })
@@ -54,7 +55,8 @@ export default async function AdminActivityPage({
                 <Td>{r.actorName ?? "System"}</Td>
                 <Td className="font-medium">{r.action}</Td>
                 <Td className="text-on-surface-variant">
-                  {r.entityType}
+                  {/* A question DIVO could not answer: the question is what matters. */}
+                  {r.action === "divo.unanswered" ? <bdi>{String((r.changes as { question?: string } | null)?.question ?? "")}</bdi> : r.entityType}
                   {r.entityId ? ` #${r.entityId}` : ""}
                 </Td>
               </Tr>

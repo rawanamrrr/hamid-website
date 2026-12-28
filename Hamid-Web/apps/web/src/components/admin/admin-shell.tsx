@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AdminSidebar } from "./sidebar";
 import { AdminTopbar } from "./topbar";
+import { DivoWidget } from "./divo/divo-widget";
 import { Toaster } from "@/components/ui/toast";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
@@ -41,6 +42,7 @@ export function AdminShell({
         <AdminTopbar name={name} email={email} locale={locale} dict={dict} onOpenNav={() => setMobileNavOpen(true)} />
         <main id="main-content" className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       </div>
+      <DivoWidget user={email} locale={locale} />
     </div>
   );
 }
