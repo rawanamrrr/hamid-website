@@ -1,42 +1,39 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SimplePageHero } from "@/components/SimplePageHero";
+import { getLocale } from "@/lib/i18n";
+import { buildMetadata } from "@/lib/site";
+import { META, CAREERS } from "@/lib/content/pages";
 
-export const metadata: Metadata = {
-  title: "Careers | Hamid Afandi",
-  description: "Join the Hamid Afandi Coffee team.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/careers", ...META.careers[locale] });
+}
 
-const ROLES = [
-  { title: "Barista", location: "Mansoura", type: "Full-time" },
-  { title: "Roastery Assistant", location: "Mansoura", type: "Full-time" },
-  { title: "Store Manager", location: "Mansoura", type: "Full-time" },
-];
-
-export default function CareersPage() {
+export default async function CareersPage() {
+  const t = CAREERS[await getLocale()];
   return (
     <div>
-      <SimplePageHero
-        eyebrow="Join us"
-        title="Careers at Hamid Afandi"
-        subtitle="We're always looking for people who share our passion for coffee and hospitality."
-      />
-      <section className="py-16 px-5 md:px-16 max-w-3xl mx-auto">
+      <SimplePageHero eyebrow={t.eyebrow} title={t.title} subtitle={t.subtitle} />
+      <section className="py-12 md:py-16 px-5 md:px-16 max-w-3xl mx-auto">
         <div className="space-y-4">
-          {ROLES.map(({ title, location, type }) => (
-            <div key={title} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e8d5bc]/60 p-6">
+          {t.roles.map((role) => (
+            <div key={role} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#57392D]/15 bg-white/50 p-6">
               <div>
-                <h3 className="font-[family-name:var(--font-plus-jakarta)] text-lg font-semibold text-black">{title}</h3>
-                <p className="text-sm text-[#8E7B6A]">{location} · {type}</p>
+                <h2 className="font-[family-name:var(--font-plus-jakarta)] text-lg font-semibold text-black">{role}</h2>
+                <p className="text-sm text-[#6F5D4E]">{t.meta}</p>
               </div>
-              <a href="/contact" className="rounded-full bg-black px-6 py-2.5 text-xs font-semibold uppercase tracking-widest text-white hover:bg-[#57392D] transition-colors">
-                Apply
-              </a>
+              <Link href="/contact" className="rounded-full bg-[#57392D] px-6 py-3 text-xs font-semibold text-white hover:bg-[#412B22] transition-colors">
+                {t.apply}
+              </Link>
             </div>
           ))}
         </div>
         <p className="mt-10 text-center text-[#4A3026]">
-          Don&apos;t see a role that fits? Reach out via our <a href="/contact" className="text-[#57392D] underline">Contact page</a> —
-          we&apos;d still love to hear from you.
+          {t.other}{" "}
+          <Link href="/contact" className="font-semibold text-[#57392D] underline">
+            {t.contact}
+          </Link>
         </p>
       </section>
     </div>

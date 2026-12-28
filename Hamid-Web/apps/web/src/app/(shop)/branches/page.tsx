@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { withDbTimeout } from "@/lib/db-timeout";
 import { getBranches, localizeBranch, FALLBACK_BRANCH } from "@/lib/branches/queries";
 import { getDict, getLocale } from "@/lib/i18n";
+import { buildMetadata } from "@/lib/site";
+import { META } from "@/lib/content/pages";
 
-export const metadata: Metadata = {
-  title: "Our Branches | Hamid Afandi",
-  description: "Visit Hamid Afandi Coffee — find our branches, opening hours, and directions.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/branches", ...META.branches[locale] });
+}
 
 export default async function BranchesPage() {
   const [dict, locale, rows] = await Promise.all([
@@ -34,7 +36,7 @@ export default async function BranchesPage() {
         className="relative h-[320px] md:h-[420px] flex items-end overflow-hidden"
         style={{
           backgroundImage:
-            "url('/photos/branches-hero.jpg')",
+            "url('/photos/branches-hero.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -198,7 +200,7 @@ export default async function BranchesPage() {
             <div aria-hidden="true" className="absolute inset-0 translate-x-4 translate-y-4 rounded-3xl border border-[#FFE2C6]/30" />
             <div
               className="relative h-72 md:h-[420px] w-full rounded-3xl overflow-hidden shadow-2xl"
-              style={{ backgroundImage: "url('/photos/branch-experience.jpg')", backgroundSize: "cover", backgroundPosition: "center" }}
+              style={{ backgroundImage: "url('/photos/branch-experience.webp')", backgroundSize: "cover", backgroundPosition: "center" }}
             />
           </div>
         </div>

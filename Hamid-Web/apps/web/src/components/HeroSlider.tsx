@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { HeroSlideView } from "@/lib/content/queries";
 import { addToCartAction } from "@/lib/cart/actions";
+import { sized } from "@/lib/media/resize";
+import { useUi } from "@/components/site/locale-provider";
+import { SlideDots, SwipeSlides, useSlides } from "@/components/site/swipe-slides";
 import { notifyAddedToCart } from "@/lib/cart/added-to-cart-bus";
 
 export interface HeroCopy {
@@ -22,10 +25,27 @@ export interface HeroCartProduct {
 
 const SLIDE_INTERVAL_MS = 6000;
 
+/**
+ * Phones zoom into the artwork. These slides carry the brand name off-centre, so the zoom is
+ * shifted to keep it whole; keyed by the picture's media id, every other slide is centred.
+ */
+const PHONE_FOCUS: Record<string, string> = {
+  c0dsdzwm2tb2syefvs15: "60%",
+  vxx2crxvi3dz2lisbsuz: "34%",
+};
+
+function phoneFocus(url: string): string {
+  return PHONE_FOCUS[Object.keys(PHONE_FOCUS).find((id) => url.includes(id)) ?? ""] ?? "50%";
+}
+
 /** Admin encodes "add this product to the cart" as the string "cart:<id>" in a link field — see LinkPicker's cartActionValue(). */
 function parseCartProductId(href: string | null | undefined): number | null {
   const match = href?.match(/^cart:(\d+)$/);
   return match ? Number(match[1]) : null;
+}
+
+function isPictureOnly(s: HeroSlideView): boolean {
+  return s.id !== 0 && !s.title && !s.subtitle && !s.ctaText && !s.ctaText2;
 }
 
 /**
@@ -73,7 +93,7 @@ function HeroAction({
           });
         }}
       >
-        {added ? "Added ✓" : children}
+        {added ? "✓" : children}
       </button>
     );
   }
@@ -89,7 +109,7 @@ function HeroAction({
 
 /**
  * Homepage hero. One slide renders as a static hero; multiple slides
- * cross-fade automatically with dot navigation. Slide text falls back to the
+ * advance automatically and can be swiped by hand, with dot navigation. Slide text falls back to the
  * site dictionary copy when a slide has no override of its own.
  *
  * Mobile is composed bottom-up (content anchored to the lower edge over a
@@ -106,77 +126,71 @@ export function HeroSlider({
   /** Product name/image/price, keyed by id — used only to show a nice "added to cart" toast for slides configured with an "Add to cart" destination. */
   cartProducts?: Record<number, HeroCartProduct>;
 }) {
-  const [active, setActive] = useState(0);
+  const ui = useUi();
+  const carousel = useSlides(slides.length, SLIDE_INTERVAL_MS);
+  const { active } = carousel;
+  // Later slides download only after the page has settled, so the first one paints sooner.
+  const [loadAll, setLoadAll] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLoadAll(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
   const many = slides.length > 1;
 
-  useEffect(() => {
-    if (!many) return;
-    const timer = setInterval(() => {
-      setActive((i) => (i + 1) % slides.length);
-    }, SLIDE_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [many, slides.length]);
-
-  const slide = slides[Math.min(active, slides.length - 1)];
+  const slide = slides[active];
   // A real admin slide (id !== 0 — 0 is the synthetic built-in fallback) with
-  // no title, subtitle, or buttons of its own renders as a bare image: no
-  // scrim, no text, no CTA — just the picture, as configured.
-  const isBare = !!slide && slide.id !== 0 && !slide.title && !slide.subtitle && !slide.ctaText && !slide.ctaText2;
+  // no title, subtitle, or buttons of its own renders as a bare image.
+  const isBare = !!slide && isPictureOnly(slide);
+  // Picture slides fill the frame edge to edge. 600:311 is the shape of the main artwork; the
+  // wider 3.2:1 banners only lose their empty side margins in it. Phones get a taller 3:2 frame,
+  // the most zoom that keeps the brand name uncut. The 4:5 frame is used only when every slide
+  // has a phone picture.
+  const picturesOnly = slides.every(isPictureOnly);
+  const phonePictures = slides.every((s) => s.mobileImageUrl);
+  const frame = !picturesOnly
+    ? "min-h-[56svh] md:min-h-[600px]"
+    : phonePictures
+      ? "aspect-[4/5] md:aspect-[600/311] xl:aspect-auto xl:h-[600px]"
+      : "aspect-[3/2] sm:aspect-[600/311] xl:aspect-auto xl:h-[600px]";
 
   return (
-    <section className="relative flex min-h-[56svh] items-end overflow-hidden md:min-h-0 md:h-[600px] md:items-center">
-      {/* Backgrounds — all rendered, cross-faded by opacity, with a slow
-          Ken Burns drift on the active slide */}
-      <div className="absolute inset-0 z-0">
-        {slides.map((s, i) => {
-          const fadeClass = `absolute inset-0 bg-cover bg-center transition-[opacity,transform] duration-1000 ease-in-out ${
-            i === active ? "opacity-100 scale-[1.06] [transition-duration:1000ms,7000ms]" : "opacity-0 scale-100"
-          }`;
+    <section className={`relative flex items-end overflow-hidden bg-[#1C120E] md:items-center ${frame}`}>
+      <SwipeSlides slides={carousel} onTouched={() => setLoadAll(true)}>
+        {(i, isActive) => {
+          const s = slides[i];
+          const show = i === 0 || loadAll;
+          const phoneUrl = (!picturesOnly || phonePictures) && s.mobileImageUrl ? s.mobileImageUrl : s.imageUrl;
           const bg = (
             <>
-              <div
-                className={`${fadeClass} md:hidden`}
-                style={{ backgroundImage: `url('${s.mobileImageUrl || s.imageUrl}')` }}
-                aria-hidden={i !== active}
-              />
-              <div
-                className={`${fadeClass} hidden md:block`}
-                style={{ backgroundImage: `url('${s.imageUrl}')` }}
-                aria-hidden={i !== active}
-              />
+              <div className="absolute inset-0 bg-cover bg-center md:hidden" style={{ backgroundImage: show ? `url('${sized(phoneUrl, 1920)}')` : undefined, backgroundPositionX: phoneFocus(phoneUrl) }} />
+              <div className="absolute inset-0 hidden bg-cover bg-center md:block" style={{ backgroundImage: show ? `url('${sized(s.imageUrl, 1920)}')` : undefined }} />
+              {/* Mobile: bottom-up scrim under the content. Desktop: classic side light. */}
+              {!isPictureOnly(s) && (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10 md:hidden" />
+                  <div className="absolute inset-0 hidden bg-gradient-to-r from-black/70 via-black/40 to-transparent md:block rtl:md:bg-gradient-to-l" />
+                </>
+              )}
             </>
           );
-          // Every slide's background stays mounted (cross-fade relies on
-          // opacity), so inactive ones must be non-interactive — otherwise
-          // their invisible click targets stack on top of the active slide.
           return s.imageLinkUrl ? (
             <HeroAction
-              key={s.id}
               href={s.imageLinkUrl}
-              ariaLabel="View"
-              className={`absolute inset-0 block w-full text-start ${i === active ? "" : "pointer-events-none"}`}
-              tabIndex={i === active ? 0 : -1}
+              ariaLabel={ui.viewSlide}
+              className="absolute inset-0 block w-full text-start"
+              tabIndex={isActive ? 0 : -1}
               products={cartProducts}
             >
               {bg}
             </HeroAction>
           ) : (
-            <div key={s.id} className="absolute inset-0">
-              {bg}
-            </div>
+            bg
           );
-        })}
-        {/* Mobile: bottom-up scrim under the content. Desktop: classic side light. */}
-        {!isBare && (
-          <>
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10 md:hidden" />
-            <div className="absolute inset-0 hidden bg-gradient-to-r from-black/70 via-black/40 to-transparent md:block rtl:md:bg-gradient-to-l" />
-          </>
-        )}
-      </div>
+        }}
+      </SwipeSlides>
 
       {!isBare && (
-        <div className={`relative z-10 mx-auto w-full max-w-[1280px] px-5 pt-24 md:px-16 md:py-0 ${many ? "pb-14" : "pb-10"} md:pb-0`}>
+        <div className={`pointer-events-none relative z-10 mx-auto w-full max-w-[1280px] px-5 pt-24 md:px-16 md:py-0 ${many ? "pb-14" : "pb-10"} md:pb-0`}>
           <div className="max-w-2xl space-y-4 text-white md:space-y-7">
             <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#FFE2C6] md:text-xs">
               {copy.kicker}
@@ -187,7 +201,7 @@ export function HeroSlider({
             <p className="max-w-lg text-[15px] leading-relaxed text-[#FEE5C9] md:text-lg">
               {slide?.subtitle || copy.subtitle}
             </p>
-            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row md:gap-4 md:pt-0">
+            <div className="pointer-events-auto flex w-fit flex-col gap-2.5 pt-1 sm:flex-row md:gap-4 md:pt-0">
               <HeroAction
                 href={slide?.linkUrl || "/store"}
                 products={cartProducts}
@@ -220,23 +234,9 @@ export function HeroSlider({
         </div>
       )}
 
-      {/* Dot navigation */}
-      {many && (
-        <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center gap-2.5 md:bottom-5">
-          {slides.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setActive(i)}
-              aria-label={`Slide ${i + 1}`}
-              aria-current={i === active}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                i === active ? "w-7 bg-white" : "w-2 bg-white/45 hover:bg-white/70"
-              }`}
-            />
-          ))}
-        </div>
-      )}
+      {isBare && <h1 className="sr-only">{copy.title}</h1>}
+
+      <SlideDots slides={carousel} label={ui.slide} className="bottom-3 md:bottom-5" />
     </section>
   );
 }

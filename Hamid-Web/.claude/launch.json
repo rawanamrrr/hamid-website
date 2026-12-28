@@ -4,9 +4,23 @@
     {
       "name": "web-dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@hamid/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@hamid/web",
+        "dev"
+      ],
       "port": 3000,
       "autoPort": true
+    },
+    {
+      "name": "web-prod",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set AUTH_URL=http://192.168.1.113:3100&& pnpm --filter @hamid/web start -p 3100"
+      ],
+      "port": 3100,
+      "autoPort": false
     }
   ]
 }

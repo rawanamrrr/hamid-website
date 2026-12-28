@@ -1,5 +1,6 @@
 import type { MenuSectionView as MenuSection, MenuItemView as MenuItem, MenuHeroImageView } from "@/lib/menu/queries";
-import type { Dictionary } from "@/lib/i18n";
+import type { Dictionary, Locale } from "@/lib/i18n";
+import Link from "next/link";
 import { CategoryVisual } from "./CategoryVisual";
 import { IntroHeroBackground } from "./IntroHeroBackground";
 import { MenuStickyNav } from "./MenuStickyNav";
@@ -7,8 +8,10 @@ import { ScrollToTop } from "./ScrollToTop";
 
 type MenuDict = Dictionary["menuPage"];
 
-function itemCountLabel(count: number, dict: MenuDict) {
-  return `${count} ${count === 1 ? dict.itemSingular : dict.itemPlural}`;
+function itemCountLabel(count: number, dict: MenuDict, locale: Locale) {
+  // Arabic uses the plural noun for 3–10 only; from 11 up it goes back to the singular.
+  const plural = locale === "ar" ? count >= 3 && count <= 10 : count !== 1;
+  return `${count} ${plural ? dict.itemPlural : dict.itemSingular}`;
 }
 
 // ─── Badge colour mapping ──────────────────────────────────────────────────
@@ -20,7 +23,7 @@ const BADGE_STYLES: Record<string, string> = {
 };
 
 // ─── Category grid tile (the page's visual centrepiece) ───────────────────
-function CategoryTile({ section, dict }: { section: MenuSection; dict: MenuDict }) {
+function CategoryTile({ section, dict, locale }: { section: MenuSection; dict: MenuDict; locale: Locale }) {
   return (
     <a
       href={`#${section.id}`}
@@ -32,7 +35,7 @@ function CategoryTile({ section, dict }: { section: MenuSection; dict: MenuDict 
         <p className="font-[family-name:var(--font-plus-jakarta)] text-[15px] md:text-lg font-bold leading-tight text-white">
           {section.title}
         </p>
-        <p className="mt-0.5 text-[11px] font-medium text-white/70">{itemCountLabel(section.items.length, dict)}</p>
+        <p className="mt-0.5 text-[11px] font-medium text-white/70">{itemCountLabel(section.items.length, dict, locale)}</p>
       </div>
     </a>
   );
@@ -71,7 +74,7 @@ function MenuItemCard({ item }: { item: MenuItem }) {
               {item.sizes[0].price}
             </span>
             {item.sizes[0].compareAtPrice && (
-              <span className="text-[#8E7B6A] text-xs line-through">{item.sizes[0].compareAtPrice}</span>
+              <span className="text-[#6F5D4E] text-xs line-through">{item.sizes[0].compareAtPrice}</span>
             )}
           </div>
         ) : (
@@ -82,7 +85,7 @@ function MenuItemCard({ item }: { item: MenuItem }) {
                 <div className="flex items-baseline gap-1.5">
                   <span className={`font-[family-name:var(--font-plus-jakarta)] font-bold whitespace-nowrap ${s.compareAtPrice ? "text-red-600" : "text-[#57392D]"}`}>{s.price}</span>
                   {s.compareAtPrice && (
-                    <span className="text-[#8E7B6A] text-xs line-through">{s.compareAtPrice}</span>
+                    <span className="text-[#6F5D4E] text-xs line-through">{s.compareAtPrice}</span>
                   )}
                 </div>
               </li>
@@ -95,7 +98,7 @@ function MenuItemCard({ item }: { item: MenuItem }) {
 }
 
 // ─── One full category section: panoramic banner + item grid ──────────────
-function MenuSectionBlock({ section, dict }: { section: MenuSection; dict: MenuDict }) {
+function MenuSectionBlock({ section, dict, locale }: { section: MenuSection; dict: MenuDict; locale: Locale }) {
   return (
     <section id={section.id} className="scroll-mt-32">
       {/* Panoramic banner — the "instant recognition" moment as you scroll */}
@@ -107,7 +110,7 @@ function MenuSectionBlock({ section, dict }: { section: MenuSection; dict: MenuD
             {section.title}
           </h2>
           <span className="hidden shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm sm:inline-block">
-            {itemCountLabel(section.items.length, dict)}
+            {itemCountLabel(section.items.length, dict, locale)}
           </span>
         </div>
       </div>
@@ -133,10 +136,12 @@ export default function MenuPageClient({
   sections,
   heroImages,
   dict,
+  locale,
 }: {
   sections: MenuSection[];
   heroImages: MenuHeroImageView[];
   dict: MenuDict;
+  locale: Locale;
 }) {
   return (
     <div className="min-h-screen bg-[#EEE5D4]">
@@ -144,7 +149,7 @@ export default function MenuPageClient({
       {/* ── Compact intro ────────────────────────────────────────────────── */}
       <div className="relative overflow-hidden bg-[#000000] px-5 py-12 text-center md:px-16 md:py-16">
         <IntroHeroBackground images={heroImages} />
-        <div className="relative z-10">
+        <div className="pointer-events-none relative z-10">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-[#FFE2C6]">{dict.kicker}</p>
           <h1 className="font-[family-name:var(--font-plus-jakarta)] text-3xl font-bold text-white md:text-5xl">
             {dict.title}
@@ -157,7 +162,7 @@ export default function MenuPageClient({
       <div className="mx-auto max-w-[1280px] px-4 sm:px-5 py-6 sm:py-8 md:px-16 md:py-10">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:gap-4 lg:grid-cols-4">
           {sections.map((section) => (
-            <CategoryTile key={section.id} section={section} dict={dict} />
+            <CategoryTile key={section.id} section={section} dict={dict} locale={locale} />
           ))}
         </div>
       </div>
@@ -168,7 +173,7 @@ export default function MenuPageClient({
       {/* ── Menu Content ────────────────────────────────────────────────── */}
       <div className="max-w-[1280px] mx-auto px-4 sm:px-5 md:px-16 py-8 md:py-14 space-y-10 sm:space-y-14 md:space-y-20">
         {sections.map((section) => (
-          <MenuSectionBlock key={section.id} section={section} dict={dict} />
+          <MenuSectionBlock key={section.id} section={section} dict={dict} locale={locale} />
         ))}
       </div>
 
@@ -179,13 +184,13 @@ export default function MenuPageClient({
           {dict.footerTitle}
         </h2>
         <p className="text-white/80 text-sm max-w-sm mx-auto mb-6">{dict.footerBody}</p>
-        <a
+        <Link
           href="/branches"
           className="inline-flex items-center gap-2 bg-[#57392D] text-white px-8 py-3 rounded-full text-xs font-semibold uppercase tracking-widest hover:bg-[#412B22] transition-colors"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[16px] select-none">location_on</span>
           {dict.findBranch}
-        </a>
+        </Link>
       </div>
     </div>
   );

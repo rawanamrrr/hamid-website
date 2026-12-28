@@ -7,25 +7,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, FormError } from "@/components/ui/card";
+import { useErrorText } from "@/components/site/locale-provider";
 import type { Dictionary } from "@/lib/i18n";
 
-export function LoginForm({ dict, callbackUrl }: { dict: Dictionary; callbackUrl?: string }) {
+export function LoginForm({ dict, callbackUrl }: { dict: Pick<Dictionary, "auth">; callbackUrl?: string }) {
+  const err = useErrorText();
   const [state, formAction, pending] = useActionState(loginAction, null);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{dict.auth.loginTitle}</CardTitle>
+        <h1 className="font-display text-2xl font-bold text-on-surface">{dict.auth.loginTitle}</h1>
         <p className="mt-1 text-sm text-on-surface-variant">{dict.auth.loginSubtitle}</p>
       </CardHeader>
       <CardContent>
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="callbackUrl" value={callbackUrl ?? "/"} />
-          {state && "error" in state && <FormError>{state.error}</FormError>}
+          {state && "error" in state && <FormError>{err(state.error)}</FormError>}
           <div>
             <Label htmlFor="email">{dict.auth.email}</Label>
-            <Input id="email" name="email" type="email" required autoComplete="email" />
+            <Input id="email" name="email" type="email" dir="ltr" required autoComplete="email" />
           </div>
           <div>
             <div className="flex items-center justify-between">

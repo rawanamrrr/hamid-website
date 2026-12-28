@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -9,16 +10,14 @@ import { getOrCreateCustomer, getCustomerOrders } from "@/lib/account/queries";
 import { logoutAction } from "@/lib/auth/actions";
 import { getLocale } from "@/lib/i18n";
 import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
+import { buildMetadata } from "@/lib/site";
+import { UI } from "@/lib/i18n/ui";
+import { META } from "@/lib/content/pages";
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending: "Pending",
-  confirmed: "Confirmed",
-  preparing: "Preparing",
-  out_for_delivery: "Out for delivery",
-  ready_for_pickup: "Ready for pickup",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return { ...buildMetadata({ locale, path: "/account", ...META.account[locale] }), robots: { index: false } };
+}
 
 const ACTIVE_STATUSES: OrderStatus[] = ["pending", "confirmed", "preparing", "out_for_delivery", "ready_for_pickup"];
 
@@ -32,6 +31,7 @@ export default async function AccountPage() {
     db.select({ emailVerifiedAt: users.emailVerifiedAt, createdAt: users.createdAt }).from(users).where(eq(users.id, Number(user.id))).limit(1),
   ]);
 
+  const ui = UI[locale].account;
   const activeOrders = orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
   const recentOrders = orders.slice(0, 3);
   const initial = (user.name ?? user.email ?? "?").trim().charAt(0).toUpperCase();
@@ -47,12 +47,12 @@ export default async function AccountPage() {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-[family-name:var(--font-plus-jakarta)] text-2xl font-bold text-white md:text-3xl">
-              {user.name ?? "My Account"}
+              {user.name ?? ui.title}
             </h1>
             <p className="mt-0.5 truncate text-sm text-white/70">{user.email}</p>
             {memberSince && (
               <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-[#FFE2C6]">
-                Member since {memberSince}
+                {ui.memberSince} {memberSince}
               </p>
             )}
           </div>
@@ -62,7 +62,7 @@ export default async function AccountPage() {
               className="flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white transition-colors hover:bg-white hover:text-[#000000]"
             >
               <LogOut size={14} aria-hidden="true" />
-              <span className="hidden sm:inline">Log out</span>
+              <span>{ui.logout}</span>
             </button>
           </form>
         </div>
@@ -85,12 +85,13 @@ export default async function AccountPage() {
               <PackageSearch size={20} aria-hidden="true" />
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-[#000000]">My Orders</p>
-              <p className="text-sm text-[#8E7B6A]">
-                {orders.length} total{activeOrders.length > 0 ? ` · ${activeOrders.length} active` : ""}
+              <p className="font-semibold text-[#000000]">{ui.orders}</p>
+              <p className="text-sm text-[#6F5D4E]">
+                {ui.ordersCount} {orders.length}
+                {activeOrders.length > 0 && ` · ${ui.active} ${activeOrders.length}`}
               </p>
             </div>
-            <ChevronRight size={18} className="text-[#FFE2C6] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            <ChevronRight size={18} className="text-[#57392D] rtl:rotate-180" aria-hidden="true" />
           </Link>
           <Link
             href="/account/addresses"
@@ -100,31 +101,31 @@ export default async function AccountPage() {
               <MapPin size={20} aria-hidden="true" />
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-[#000000]">Saved Addresses</p>
-              <p className="text-sm text-[#8E7B6A]">Manage delivery addresses</p>
+              <p className="font-semibold text-[#000000]">{ui.addresses}</p>
+              <p className="text-sm text-[#6F5D4E]">{ui.addressesHint}</p>
             </div>
-            <ChevronRight size={18} className="text-[#FFE2C6] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            <ChevronRight size={18} className="text-[#57392D] rtl:rotate-180" aria-hidden="true" />
           </Link>
         </div>
 
         {/* ── Recent orders ── */}
         <div className="mt-8">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-[family-name:var(--font-plus-jakarta)] text-lg font-bold text-[#000000]">Recent orders</h2>
+            <h2 className="font-[family-name:var(--font-plus-jakarta)] text-lg font-bold text-[#000000]">{ui.recent}</h2>
             {orders.length > 3 && (
               <Link href="/account/orders" className="text-sm font-semibold text-[#57392D] hover:underline">
-                View all
+                {ui.viewAll}
               </Link>
             )}
           </div>
           {recentOrders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#e8d5bc] bg-white/60 p-10 text-center">
-              <p className="text-sm text-[#8E7B6A]">You haven&apos;t placed any orders yet.</p>
+              <p className="text-sm text-[#6F5D4E]">{ui.noOrders}</p>
               <Link
                 href="/store"
                 className="mt-4 inline-block rounded-full bg-[#57392D] px-8 py-3 text-xs font-semibold uppercase tracking-widest text-white transition-colors hover:bg-[#412B22]"
               >
-                Start shopping
+                {ui.startShopping}
               </Link>
             </div>
           ) : (
@@ -139,7 +140,7 @@ export default async function AccountPage() {
                   >
                     <div className="min-w-0">
                       <p className="truncate font-mono text-sm font-semibold text-[#000000]">{o.orderNumber}</p>
-                      <p className="text-xs text-[#8E7B6A]">{new Date(o.placedAt).toLocaleDateString()}</p>
+                      <p className="text-xs text-[#6F5D4E]">{new Date(o.placedAt).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</p>
                     </div>
                     <div className="shrink-0 text-end">
                       <p className="text-sm font-bold text-[#000000]">{formatMoney(toCents(o.grandTotal), o.currency, locale)}</p>
@@ -152,7 +153,7 @@ export default async function AccountPage() {
                               : "bg-emerald-50 text-emerald-700"
                         }`}
                       >
-                        {STATUS_LABEL[o.status]}
+                        {UI[locale].status[o.status]}
                       </span>
                     </div>
                   </Link>

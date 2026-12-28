@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
+import { SUPPORTED_LOCALES } from "@hamid/core";
 import { getStoreProducts } from "@/lib/store/queries";
-import { DEFAULT_LOCALE } from "@hamid/core";
+import { siteUrl } from "@/lib/site";
 
-function siteUrl() {
-  return (process.env.AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
-}
+// Rendered per request so the URLs use the server's AUTH_URL, not the build machine's.
+export const dynamic = "force-dynamic";
 
 const STATIC_ROUTES = [
   "",
@@ -17,6 +17,7 @@ const STATIC_ROUTES = [
   "/contact",
   "/shipping-returns",
   "/privacy",
+  "/terms",
   "/careers",
   "/sourcing",
   "/brewing-guides",
@@ -25,23 +26,13 @@ const STATIC_ROUTES = [
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const products = await getStoreProducts("en");
-
-  // Every route now lives behind a visible /en or /ar prefix (see proxy.ts) —
-  // the bare paths below 307-redirect rather than serving content directly,
-  // so the sitemap must list the canonical prefixed URL search engines
-  // should actually index.
-  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map((path) => ({
-    url: `${base}/${DEFAULT_LOCALE}${path}`,
-    changeFrequency: path === "" ? "daily" : "weekly",
-    priority: path === "" ? 1 : 0.7,
-  }));
-
-  const productEntries: MetadataRoute.Sitemap = products.map((p) => ({
-    url: `${base}/${DEFAULT_LOCALE}/store/${p.slug}`,
-    changeFrequency: "weekly",
-    priority: 0.5,
-  }));
-
-  return [...staticEntries, ...productEntries];
+  const products = await getStoreProducts("en").catch(() => []);
+  const entry = (path: string, priority: number) =>
+    SUPPORTED_LOCALES.map((locale) => ({
+      url: `${base}/${locale}${path}`,
+      changeFrequency: path === "" ? ("daily" as const) : ("weekly" as const),
+      priority,
+      alternates: { languages: Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l, `${base}/${l}${path}`])) },
+    }));
+  return [...STATIC_ROUTES.flatMap((p) => entry(p, p === "" ? 1 : 0.7)), ...products.flatMap((p) => entry(`/store/${p.slug}`, 0.5))];
 }

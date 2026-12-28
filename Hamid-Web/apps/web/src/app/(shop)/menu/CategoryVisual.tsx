@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { safeIcon } from "@/lib/icons";
 import type { MenuSectionView as MenuSection } from "@/lib/menu/queries";
 
 /** Full-bleed image with a graceful icon fallback — shared by the grid tile and section banner. */
@@ -22,7 +23,7 @@ export function CategoryVisual({ section, sizes }: { section: MenuSection; sizes
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#3a2614] to-[#000000]">
       <span aria-hidden="true" className="material-symbols-outlined text-5xl text-[#FFE2C6]/70">
-        {section.icon}
+        {safeIcon(section.icon)}
       </span>
     </div>
   );

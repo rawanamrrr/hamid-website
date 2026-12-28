@@ -1,49 +1,21 @@
 import type { Metadata } from "next";
 import { SimplePageHero } from "@/components/SimplePageHero";
+import { LegalSections } from "@/components/site/legal-sections";
+import { getLocale } from "@/lib/i18n";
+import { buildMetadata } from "@/lib/site";
+import { LEGAL, META, SHIPPING } from "@/lib/content/pages";
 
-export const metadata: Metadata = {
-  title: "Shipping & Returns | Hamid Afandi",
-  description: "Delivery timelines, pickup options, and our return policy.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/shipping-returns", ...META.shipping[locale] });
+}
 
-export default function ShippingReturnsPage() {
+export default async function ShippingReturnsPage() {
+  const locale = await getLocale();
   return (
     <div>
-      <SimplePageHero eyebrow="Support" title="Shipping & Returns" />
-      <section className="py-16 px-5 md:px-16 max-w-3xl mx-auto space-y-8 text-[#4A3026] leading-relaxed">
-        <div className="space-y-3">
-          <h2 className="font-[family-name:var(--font-plus-jakarta)] text-xl font-semibold text-black">Delivery</h2>
-          <p>
-            We deliver across Mansoura and surrounding areas, with most orders arriving within 1-2 business days.
-            A flat delivery fee applies at checkout, or choose pickup at our flagship branch for free.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="font-[family-name:var(--font-plus-jakarta)] text-xl font-semibold text-black">Pickup</h2>
-          <p>
-            Select &quot;Pickup&quot; at checkout to collect your order at Taksem Khattab, Mansoura once it&apos;s ready. We&apos;ll
-            notify you when your order status changes to ready for pickup.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="font-[family-name:var(--font-plus-jakarta)] text-xl font-semibold text-black">Returns & exchanges</h2>
-          <p>
-            If your order arrives damaged or incorrect, contact us within 48 hours of delivery with your order number
-            and we&apos;ll arrange a replacement or refund. Due to the perishable nature of coffee, we&apos;re unable to
-            accept returns on opened products for reasons other than quality issues.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="font-[family-name:var(--font-plus-jakarta)] text-xl font-semibold text-black">Questions?</h2>
-          <p>
-            Reach out via our <a href="/contact" className="text-[#57392D] underline">Contact page</a> and we&apos;ll help
-            sort it out.
-          </p>
-        </div>
-      </section>
+      <SimplePageHero eyebrow={SHIPPING[locale].eyebrow} title={META.shipping[locale].title} />
+      <LegalSections sections={SHIPPING[locale].sections} contactLabel={LEGAL[locale].contact} />
     </div>
   );
 }

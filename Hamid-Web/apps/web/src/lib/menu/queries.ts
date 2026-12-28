@@ -1,4 +1,5 @@
 import "server-only";
+import { UI } from "@/lib/i18n/ui";
 import { unstable_cache } from "next/cache";
 import { asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
@@ -86,7 +87,7 @@ async function getMenuSectionsImpl(locale: Locale = "en"): Promise<MenuSectionVi
         const itemSizes = sizeRows
           .filter((s) => s.itemId === item.id)
           .sort((a, b) => a.sortOrder - b.sortOrder)
-          .map((s) => ({ size: s.size, price: formatMoney(toCents(s.price), item.currency, locale) }));
+          .map((s) => ({ size: UI[locale].sizes[s.size] ?? s.size, price: formatMoney(toCents(s.price), item.currency, locale) }));
         const cheapest = sizeRows.filter((s) => s.itemId === item.id).sort((a, b) => Number(a.price) - Number(b.price))[0];
 
         return {

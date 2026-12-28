@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import ProductCard from "@/components/ProductCard";
 import { getStoreProducts } from "@/lib/store/queries";
 import { getLocale, getDict } from "@/lib/i18n";
+import { buildMetadata } from "@/lib/site";
+import { META } from "@/lib/content/pages";
 
-export const metadata: Metadata = {
-  title: "Our Coffee | Hamid Afandi",
-  description: "Explore our coffee origins — Ethiopia, Brazil, Colombia, and Yemen.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/coffee", ...META.coffee[locale] });
+}
 
 export default async function CoffeePage() {
   const [locale, dict] = await Promise.all([getLocale(), getDict()]);

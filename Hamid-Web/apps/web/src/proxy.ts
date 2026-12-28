@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE, type Locale } from "@hamid/core";
 import { LOCALE_COOKIE } from "@/lib/i18n/constants";
+import { isPublicHttpsHost, siteUrl } from "@/lib/site";
 import { getRequiredPermissionForPath, getFirstAccessiblePath } from "@/lib/admin/nav";
 
 const LOCALE_COOKIE_OPTS = { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" as const };
@@ -29,6 +30,15 @@ function detectLocaleFromRequest(request: NextRequest): Locale {
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // HTTP -> HTTPS on the public domain only (the host in AUTH_URL), so opening
+  // the app by localhost or LAN IP keeps working over plain http. Relies on the
+  // reverse proxy sending X-Forwarded-Proto, which docker/nginx.conf does.
+  const origin = siteUrl();
+  const secure = isPublicHttpsHost(request.headers.get("host"));
+  if (secure && process.env.FORCE_HTTPS !== "false" && request.headers.get("x-forwarded-proto")?.split(",")[0].trim() === "http") {
+    return NextResponse.redirect(`${origin}${pathname}${request.nextUrl.search}`, 308);
+  }
 
   const segments = pathname.split("/");
   const prefixLocale = segments[1];
@@ -92,6 +102,7 @@ export async function proxy(request: NextRequest) {
   rewriteUrl.pathname = effectivePathname;
   const response = NextResponse.rewrite(rewriteUrl, { request: { headers: request.headers } });
   response.cookies.set(LOCALE_COOKIE, locale, LOCALE_COOKIE_OPTS);
+  if (secure) response.headers.set("Strict-Transport-Security", "max-age=31536000");
   return response;
 }
 

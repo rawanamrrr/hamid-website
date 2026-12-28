@@ -37,7 +37,8 @@ export async function loginAction(_prev: ActionResult | null, formData: FormData
   await mergeGuestCartIntoUser();
 
   const callbackUrl = typeof raw.callbackUrl === "string" && raw.callbackUrl ? raw.callbackUrl : "/";
-  redirect(callbackUrl);
+  // Same-site paths only, so a crafted login link can't bounce people to another site.
+  redirect(/^\/(?![/\\])/.test(callbackUrl) ? callbackUrl : "/");
 }
 
 export async function registerAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
@@ -100,7 +101,10 @@ export async function registerAction(_prev: ActionResult | null, formData: FormD
 }
 
 export async function logoutAction(): Promise<void> {
-  await signOut({ redirectTo: "/" });
+  // redirect:false because Auth.js would build an absolute URL from AUTH_URL,
+  // which sent visitors to localhost when that variable was wrong.
+  await signOut({ redirect: false });
+  redirect("/");
 }
 
 /** Re-parents any items from the anonymous guest cart onto the now-authenticated user's cart. */

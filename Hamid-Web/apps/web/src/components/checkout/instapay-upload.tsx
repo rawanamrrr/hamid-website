@@ -3,11 +3,14 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
+import { useErrorText, useUi } from "@/components/site/locale-provider";
 import { Button } from "@/components/ui/button";
 import { presignPaymentProofUploadAction, confirmPaymentProofAction } from "@/lib/payments/actions";
 
 export function InstapayUpload({ orderNumber, hint }: { orderNumber: string; hint: string }) {
   const router = useRouter();
+  const ui = useUi();
+  const err = useErrorText();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,9 +75,9 @@ export function InstapayUpload({ orderNumber, hint }: { orderNumber: string; hin
       />
       <Button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}>
         <Upload size={16} />
-        {uploading ? "Uploading…" : "Upload InstaPay screenshot"}
+        {uploading ? ui.uploading : ui.order.uploadInstapay}
       </Button>
-      {error && <p className="mt-2 text-sm text-error">{error}</p>}
+      {error && <p className="mt-2 text-sm text-error">{err(error)}</p>}
     </div>
   );
 }

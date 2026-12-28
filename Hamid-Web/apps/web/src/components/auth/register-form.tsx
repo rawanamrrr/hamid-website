@@ -8,33 +8,35 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PasswordStrength } from "@/components/ui/password-strength";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, FormError } from "@/components/ui/card";
+import { useErrorText } from "@/components/site/locale-provider";
 import type { Dictionary } from "@/lib/i18n";
 
-export function RegisterForm({ dict }: { dict: Dictionary }) {
+export function RegisterForm({ dict }: { dict: Pick<Dictionary, "auth"> }) {
+  const err = useErrorText();
   const [state, formAction, pending] = useActionState(registerAction, null);
   const [password, setPassword] = useState("");
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{dict.auth.registerTitle}</CardTitle>
+        <h1 className="font-display text-2xl font-bold text-on-surface">{dict.auth.registerTitle}</h1>
         <p className="mt-1 text-sm text-on-surface-variant">{dict.auth.registerSubtitle}</p>
       </CardHeader>
       <CardContent>
         <form action={formAction} className="space-y-4">
-          {state && "error" in state && <FormError>{state.error}</FormError>}
+          {state && "error" in state && <FormError>{err(state.error)}</FormError>}
           <div>
             <Label htmlFor="fullName">{dict.auth.fullName}</Label>
             <Input id="fullName" name="fullName" required autoComplete="name" />
           </div>
           <div>
             <Label htmlFor="email">{dict.auth.email}</Label>
-            <Input id="email" name="email" type="email" required autoComplete="email" />
+            <Input id="email" name="email" type="email" dir="ltr" required autoComplete="email" />
           </div>
           <div>
             <Label htmlFor="phone">{dict.auth.phone}</Label>
-            <Input id="phone" name="phone" type="tel" autoComplete="tel" />
+            <Input id="phone" name="phone" type="tel" inputMode="tel" dir="ltr" placeholder="01012345678" autoComplete="tel" />
           </div>
           <div>
             <Label htmlFor="password">{dict.auth.password}</Label>

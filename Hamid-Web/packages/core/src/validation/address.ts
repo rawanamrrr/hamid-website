@@ -1,9 +1,16 @@
 import { z } from "zod";
 
+/** Digits with an optional +, tolerating spaces and dashes — covers Egyptian mobiles, landlines and foreign numbers. */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .max(32)
+  .regex(/^\+?[\d\s-]{8,20}$/, "Enter a valid phone number, e.g. 01012345678");
+
 export const addressSchema = z.object({
   label: z.string().max(100).optional(),
   recipientName: z.string().min(1, "Recipient name is required").max(191),
-  phone: z.string().min(6, "Phone number is too short").max(32),
+  phone: phoneSchema,
   governorate: z.string().min(1, "Governorate is required").max(100),
   city: z.string().max(100).optional(),
   area: z.string().max(100).optional(),

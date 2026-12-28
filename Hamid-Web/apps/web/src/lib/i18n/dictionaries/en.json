@@ -38,7 +38,9 @@
     "branchHint": "Visit us at Taksem Khattab, Mansoura for a premium coffee experience.",
     "openDaily": "Open Daily",
     "viewAllBranches": "View all branches",
-    "privacyPolicy": "Privacy Policy"
+    "privacyPolicy": "Privacy Policy",
+    "openMap": "Open in Google Maps",
+    "whatsapp": "WhatsApp"
   },
   "auth": {
     "loginTitle": "Welcome back",
@@ -117,7 +119,7 @@
     "hero": {
       "kicker": "Egyptian Heritage Coffee",
       "title": "A Taste of Egyptian Heritage in Every Cup",
-      "subtitle": "Premium coffee, deeply rooted in tradition, crafted for modern coffee lovers. Experience the rich soul of Cairo's coffee culture.",
+      "subtitle": "Premium coffee, deeply rooted in tradition, crafted for modern coffee lovers. Roasted in Mansoura since 1975.",
       "shopCoffee": "Shop Coffee",
       "ourStory": "Our Story"
     },
@@ -135,7 +137,7 @@
     "about": {
       "kicker": "Our Legacy",
       "title": "Heritage in Every Single Detail",
-      "p1": "From the vibrant heart of Cairo, Hamid Afandi brings the timeless coffee tradition to life with passion, craftsmanship, and authenticity. Our story began with a simple vision: to honor the complex rituals of Egyptian brewing while embracing the refinements of modern roasting.",
+      "p1": "From the heart of Mansoura, Hamid Afandi brings the timeless coffee tradition to life with passion, craftsmanship, and authenticity. Our story began with a simple vision: to honor the complex rituals of Egyptian brewing while embracing the refinements of modern roasting.",
       "p2": "We source only the finest beans from ethical farmers across the coffee belt, ensuring every bag tells a story of origin, resilience, and unparalleled flavor.",
       "cta": "Discover Our Story"
     },
@@ -164,7 +166,7 @@
     },
     "instagram": {
       "title": "From Our Instagram",
-      "followUs": "Follow Us @hamidafandi.coffee"
+      "followUs": "Follow Us @hamidafandi.cafe"
     },
     "locations": {
       "title": "Our Location",
@@ -263,7 +265,7 @@
     "value1Title": "Ethical Sourcing",
     "value1Desc": "We partner directly with farmers who share our values of sustainability and fair trade.",
     "value2Title": "Artisan Roasting",
-    "value2Desc": "Small-batch roasting in Cairo preserves the nuance of every origin we source.",
+    "value2Desc": "Small-batch roasting in our own roastery preserves the nuance of every origin.",
     "value3Title": "Heritage First",
     "value3Desc": "Every product design and brewing method honors centuries of Egyptian coffee culture.",
     "value4Title": "Community",

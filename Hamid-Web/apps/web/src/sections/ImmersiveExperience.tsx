@@ -13,9 +13,10 @@ export default async function ImmersiveExperience() {
     <section className="relative min-h-[480px] md:h-[640px] flex items-center justify-center overflow-hidden">
       <div className="absolute inset-0">
         <Image
-          src="/photos/coffee-experience.jpg"
-          alt="Roasted coffee beans"
+          src="/photos/coffee-experience.webp"
+          alt=""
           fill
+          sizes="100vw"
           className="object-cover"
         />
         <div className="absolute inset-0 bg-[#000000]/60" />

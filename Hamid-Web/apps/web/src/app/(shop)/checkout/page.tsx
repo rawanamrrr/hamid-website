@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, paymentMethods, users } from "@hamid/db";
@@ -7,6 +8,13 @@ import { getDict, getLocale } from "@/lib/i18n";
 import { getGovernorateFees, getInstapayDetails, isGuestCheckoutEnabled } from "@/lib/settings/queries";
 import { getCustomerAddresses } from "@/lib/addresses/queries";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
+import { buildMetadata } from "@/lib/site";
+import { META } from "@/lib/content/pages";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return { ...buildMetadata({ locale, path: "/checkout", ...META.checkout[locale] }), robots: { index: false } };
+}
 
 export default async function CheckoutPage() {
   const locale = await getLocale();

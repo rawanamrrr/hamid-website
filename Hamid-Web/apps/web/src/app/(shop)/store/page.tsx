@@ -7,15 +7,17 @@ import { withDbTimeout } from "@/lib/db-timeout";
 import { getStoreCategories, getStoreProducts, getStoreHeroImages } from "@/lib/store/queries";
 import { getLocale, getDict } from "@/lib/i18n";
 import { StoreHeroBackground } from "@/components/store/hero-background";
+import { buildMetadata } from "@/lib/site";
+import { META } from "@/lib/content/pages";
 
 // Note: this route reads the locale cookie (via getLocale) and searchParams,
 // which force dynamic (per-request) rendering — an ISR `revalidate` export
 // here would be a no-op, so it's intentionally omitted.
 
-export const metadata: Metadata = {
-  title: "Our Store | Hamid Afandi",
-  description: "Shop coffee beans, Turkish coffee, espresso, and accessories from Hamid Afandi Coffee.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/store", ...META.store[locale] });
+}
 
 export default async function StorePage({
   searchParams,
@@ -36,7 +38,7 @@ export default async function StorePage({
     <div className="min-h-screen">
       <div className="relative overflow-hidden bg-[#000000] py-14 md:py-24 px-5 md:px-16 text-center">
         <StoreHeroBackground images={heroImages} />
-        <div className="relative z-10">
+        <div className="pointer-events-none relative z-10">
           <p className="text-[#FFE2C6] text-xs font-semibold uppercase tracking-widest mb-3">Hamid Afandi</p>
           <h1 className="font-[family-name:var(--font-plus-jakarta)] text-3xl md:text-5xl font-bold text-white mb-4">
             {dict.store.title}

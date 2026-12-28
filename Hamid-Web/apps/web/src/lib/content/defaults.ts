@@ -15,7 +15,7 @@ export const DEFAULT_CATEGORY_CARDS: Record<CategoryCardKey, CategoryCardPayload
     titleEn: "Coffee Beans",
     titleAr: "حبوب القهوة",
     descriptionEn: "Explore our world-class origins and signature house blends.",
-    descriptionAr: "استكشف أصولنا العالمية وخلطاتنا المميزة.",
+    descriptionAr: "بن من أشهر مناطق الزراعة في العالم، وخلطاتنا الخاصة.",
     linkUrl: "/coffee",
   },
   category_2: {
@@ -23,7 +23,7 @@ export const DEFAULT_CATEGORY_CARDS: Record<CategoryCardKey, CategoryCardPayload
     imageUrl:
       "https://lh3.googleusercontent.com/aida-public/AB6AXuAtHJO0P8lnQRgLkZnHiguKhs_L21LPF-xDZvzmr2trJ7KmpFR_hwwIf1zcxrNys4ORwC0tdjlJR4T7U_7d6Appl-R2awVjPZxpR81qcuTx8HhgMdz7tio5QUxPSMycuQ6HxZkVwBiu5jp8H9sTR6edkTYOTlujLoop-J4WUshVgHSjETPfi9TB8ffq3_VG-JCyYcR2SvJB1KSlIvqRar7kagI0IWN1-oruYe-iwd7kdM4LKVEdcKa4QfLCasHCj_IYgYoaATeIJtxq",
     titleEn: "Turkish Coffee",
-    titleAr: "قهوة تركية",
+    titleAr: "قهوة تركي",
     descriptionEn: "Rich, aromatic, and brewed the traditional way.",
     descriptionAr: "غنية وعطرية، تُحضّر بالطريقة التقليدية.",
     linkUrl: "/store",
@@ -35,7 +35,7 @@ export const DEFAULT_CATEGORY_CARDS: Record<CategoryCardKey, CategoryCardPayload
     titleEn: "Espresso",
     titleAr: "إسبريسو",
     descriptionEn: "Bold shots crafted for the modern coffee lover.",
-    descriptionAr: "جرعات قوية لعشاق القهوة العصريين.",
+    descriptionAr: "إسبريسو مركّز بطعم غني.",
     linkUrl: "/store",
   },
 };

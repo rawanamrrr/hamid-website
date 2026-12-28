@@ -25,7 +25,7 @@ export interface CartView {
   itemCount: number;
 }
 
-async function getCurrentCartId(): Promise<number | null> {
+export async function getCurrentCartId(): Promise<number | null> {
   const session = await auth();
   if (session?.user) {
     const userId = Number(session.user.id);

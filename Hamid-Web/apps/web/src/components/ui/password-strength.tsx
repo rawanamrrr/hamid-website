@@ -1,5 +1,7 @@
 "use client";
 
+import { useUi } from "@/components/site/locale-provider";
+
 function scorePassword(password: string): number {
   if (!password) return 0;
   let score = 0;
@@ -11,11 +13,10 @@ function scorePassword(password: string): number {
   return Math.min(score, 4);
 }
 
-const LABELS = ["Very weak", "Weak", "Fair", "Good", "Strong"];
 const COLORS = ["bg-error", "bg-error", "bg-yellow-500", "bg-secondary", "bg-green-600"];
 
 export function PasswordStrength({ password }: { password: string }) {
-  if (!password) return null;
+  const ui = useUi().password;
   const score = scorePassword(password);
   return (
     <div className="mt-1.5" aria-live="polite">
@@ -24,7 +25,7 @@ export function PasswordStrength({ password }: { password: string }) {
           <div key={i} className={`h-1 flex-1 rounded-full ${i <= score - 1 ? COLORS[score] : "bg-outline-variant"}`} />
         ))}
       </div>
-      <p className="mt-1 text-xs text-on-surface-variant">{LABELS[score]}</p>
+      <p className="mt-1 text-xs text-on-surface-variant">{password.length >= 8 ? "✓ " : ""}{ui.rule}. {password ? ui.labels[score] : ui.tip}</p>
     </div>
   );
 }

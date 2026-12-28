@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { and, asc, eq, inArray, isNull, like } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import {
   db,
@@ -15,6 +15,7 @@ import {
 import { formatMoney, toCents, computeDiscountAmountCents, isDiscountWindowOpen, type Locale, type DiscountLike } from "@hamid/core";
 import { getAutoDiscounts } from "@/lib/discounts/resolve";
 import { withDbTimeout } from "@/lib/db-timeout";
+import { matchesSearch } from "./search";
 
 /**
  * 60s time-based cache on the read-heavy public catalog queries — this is a
@@ -120,11 +121,9 @@ async function getStoreProductsImpl(locale: Locale = "en", filter: string | Stor
 
   let searchProductIds: number[] | null = null;
   if (search && search.trim()) {
-    const matches = await db
-      .selectDistinct({ productId: storeProductTranslations.productId })
-      .from(storeProductTranslations)
-      .where(like(storeProductTranslations.name, `%${search.trim()}%`));
-    searchProductIds = matches.map((m) => m.productId);
+    // The catalog is small, so match in JS to tolerate typos and Arabic spelling variants.
+    const names = await db.select({ productId: storeProductTranslations.productId, name: storeProductTranslations.name }).from(storeProductTranslations);
+    searchProductIds = [...new Set(names.filter((n) => matchesSearch(n.name, search)).map((n) => n.productId))];
     if (searchProductIds.length === 0) return [];
   }
 
@@ -148,7 +147,8 @@ async function getStoreProductsImpl(locale: Locale = "en", filter: string | Stor
   if (products.length === 0) return [];
 
   const productIds = products.map((p) => p.id);
-  const [translations, mediaRows, autoDiscounts] = await Promise.all([
+  const [categoryNames, translations, mediaRows, autoDiscounts] = await Promise.all([
+    getStoreCategoriesImpl(locale),
     db.select().from(storeProductTranslations).where(inArray(storeProductTranslations.productId, productIds)),
     db
       .select({ productId: storeProductMedia.productId, url: media.url, isPrimary: storeProductMedia.isPrimary })
@@ -178,8 +178,8 @@ async function getStoreProductsImpl(locale: Locale = "en", filter: string | Stor
           ? formatMoney(toCents(p.compareAtPrice), p.currency, locale)
           : null,
       rating: p.rating ? Number(p.rating) : null,
-      tag: category?.slug ?? "",
-      badge: p.isBestSeller ? "Bestseller" : undefined,
+      tag: categoryNames.find((c) => c.slug === category?.slug)?.name ?? "",
+      badge: p.isBestSeller ? (locale === "ar" ? "الأكثر مبيعًا" : "Bestseller") : undefined,
       image: primaryMedia?.url ?? "",
       alt: t?.name ?? p.slug,
       categorySlug: category?.slug ?? "",
@@ -208,7 +208,8 @@ async function getStoreProductBySlugImpl(slug: string, locale: Locale = "en"): P
     .limit(1);
   if (!product) return null;
 
-  const [category, translations, mediaRows, autoDiscounts] = await Promise.all([
+  const [categoryNames, category, translations, mediaRows, autoDiscounts] = await Promise.all([
+    getStoreCategoriesImpl(locale),
     db.select().from(storeCategories).where(eq(storeCategories.id, product.categoryId)).limit(1).then((r) => r[0]),
     db.select().from(storeProductTranslations).where(eq(storeProductTranslations.productId, product.id)),
     db
@@ -240,8 +241,8 @@ async function getStoreProductBySlugImpl(slug: string, locale: Locale = "en"): P
         ? formatMoney(toCents(product.compareAtPrice), product.currency, locale)
         : null,
     rating: product.rating ? Number(product.rating) : null,
-    tag: category?.slug ?? "",
-    badge: product.isBestSeller ? "Bestseller" : undefined,
+    tag: categoryNames.find((c) => c.slug === category?.slug)?.name ?? "",
+    badge: product.isBestSeller ? (locale === "ar" ? "الأكثر مبيعًا" : "Bestseller") : undefined,
     image: primaryMedia?.url ?? "",
     alt: t?.name ?? product.slug,
     images: mediaRows.map((m) => ({ url: m.url, alt: t?.name ?? product.slug })),

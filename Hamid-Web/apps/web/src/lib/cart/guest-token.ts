@@ -1,5 +1,6 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isPublicHttpsHost } from "@/lib/site";
 
 const GUEST_CART_COOKIE = "hamid_guest_cart";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -20,7 +21,9 @@ export async function ensureGuestCartToken(): Promise<string> {
   store.set(GUEST_CART_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // Browsers drop a Secure cookie sent over plain http, which emptied the cart
+    // whenever the site was opened by its LAN address.
+    secure: isPublicHttpsHost((await headers()).get("host")),
     path: "/",
     maxAge: MAX_AGE,
   });

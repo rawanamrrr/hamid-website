@@ -1,6 +1,10 @@
 "use client";
 
+import { useActionState } from "react";
 import type { Dictionary } from "@/lib/i18n";
+import { subscribeNewsletterAction, type FormState } from "@/lib/contact/actions";
+import { Honeypot } from "@/components/site/honeypot";
+import { useErrorText, useUi } from "@/components/site/locale-provider";
 
 const CoffeeBranchSvg = () => (
   <svg viewBox="0 0 180 140" className="w-full h-full" fill="none">
@@ -30,7 +34,16 @@ const CoffeeBeanSmall = ({ className }: { className?: string }) => (
   </svg>
 );
 
-export default function Newsletter({ dict }: { dict: Dictionary }) {
+export default function Newsletter({ dict }: { dict: Pick<Dictionary["home"], "newsletter"> }) {
+  const ui = useUi();
+  const err = useErrorText();
+  const [state, formAction, pending] = useActionState<FormState, FormData>(subscribeNewsletterAction, null);
+  const done = state !== null && "success" in state;
+  const message = done ? (
+    <p role="status" className="rounded-xl bg-white/10 px-5 py-4 font-semibold text-white">{ui.newsletter.done}</p>
+  ) : (
+    state && "error" in state && <p role="alert" className="mt-2 text-sm text-[#FFE2C6]">{err(state.error)}</p>
+  );
   return (
     <section className="py-10 px-4 md:py-16 md:px-16 max-w-[1280px] mx-auto">
       <div
@@ -52,30 +65,38 @@ export default function Newsletter({ dict }: { dict: Dictionary }) {
               className="font-[family-name:var(--font-plus-jakarta)] text-3xl font-bold mb-2"
               style={{ color: "#FFFFFF" }}
             >
-              {dict.home.newsletter.title}
+              {dict.newsletter.title}
             </h2>
             <p className="text-base mb-6" style={{ color: "#FFE2C6" }}>
-              {dict.home.newsletter.subtitle}
+              {dict.newsletter.subtitle}
             </p>
+            {!done && (
             <form
-              className="flex rounded-xl overflow-hidden max-w-md"
+              className="relative flex rounded-xl overflow-hidden max-w-md"
               style={{ border: "1.5px solid #FFE2C6", background: "rgba(255,255,255,0.08)" }}
-              onSubmit={(e) => e.preventDefault()}
+              action={formAction}
             >
+              <Honeypot />
               <input
                 type="email"
-                placeholder={dict.home.newsletter.placeholder}
+                name="email"
+                required
+                aria-label={dict.newsletter.placeholder}
+                placeholder={dict.newsletter.placeholder}
                 className="flex-grow px-5 py-3.5 bg-transparent outline-none text-sm placeholder:text-[#FFE2C6]/60"
                 style={{ color: "#FFFFFF" }}
               />
               <button
                 type="submit"
+ disabled={pending}
                 className="px-7 py-3.5 text-sm font-semibold text-black transition-opacity hover:opacity-90 flex-shrink-0"
                 style={{ background: "#FFE2C6" }}
               >
-                {dict.home.newsletter.subscribe}
+                {dict.newsletter.subscribe}
               </button>
             </form>
+            )}
+            {message}
           </div>
 
           {/* Right: decorative beans */}
@@ -96,21 +117,26 @@ export default function Newsletter({ dict }: { dict: Dictionary }) {
             className="font-[family-name:var(--font-plus-jakarta)] text-2xl font-bold mb-2 leading-snug"
             style={{ color: "#FFFFFF" }}
           >
-            {dict.home.newsletter.title}
+            {dict.newsletter.title}
           </h2>
           <p className="text-sm mb-6 leading-relaxed" style={{ color: "#FFE2C6" }}>
-            {dict.home.newsletter.subtitle}
+            {dict.newsletter.subtitle}
           </p>
 
           {/* Stacked input + button on mobile */}
+          {!done && (
           <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => e.preventDefault()}
+            className="relative z-10 flex flex-col gap-3"
+            action={formAction}
           >
+            <Honeypot />
             <input
               type="email"
-              placeholder={dict.home.newsletter.placeholder}
-              className="w-full px-5 py-4 rounded-xl text-sm outline-none placeholder:text-[#FFE2C6]/60"
+              name="email"
+              required
+              aria-label={dict.newsletter.placeholder}
+              placeholder={dict.newsletter.placeholder}
+              className="w-full px-5 py-4 rounded-xl text-base outline-none placeholder:text-[#FFE2C6]/60"
               style={{
                 background: "rgba(255,255,255,0.08)",
                 border: "1.5px solid #FFE2C6",
@@ -119,12 +145,15 @@ export default function Newsletter({ dict }: { dict: Dictionary }) {
             />
             <button
               type="submit"
+ disabled={pending}
               className="w-full py-4 rounded-xl text-sm font-semibold text-black transition-opacity hover:opacity-90"
               style={{ background: "#FFE2C6" }}
             >
-              {dict.home.newsletter.subscribe}
+              {dict.newsletter.subscribe}
             </button>
           </form>
+          )}
+          {message}
 
           {/* Branch bottom-left */}
           <div className="absolute bottom-0 left-0 w-36 h-28 pointer-events-none opacity-60">

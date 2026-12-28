@@ -6,6 +6,7 @@ import { db, carts, cartItems, storeProducts } from "@hamid/db";
 import { cartItemInputSchema } from "@hamid/core";
 import { auth } from "@/auth";
 import { ensureGuestCartToken } from "./guest-token";
+import { getCurrentCartId } from "./queries";
 import type { ActionResult } from "@/lib/auth/rbac";
 
 // The cart badge lives in the (shop) root layout, which wraps every page —
@@ -69,7 +70,11 @@ export async function addToCartAction(storeProductId: number, quantity = 1): Pro
 export async function updateCartItemQuantityAction(cartItemId: number, quantity: number): Promise<ActionResult> {
   if (quantity < 1) return removeCartItemAction(cartItemId);
 
-  const [line] = await db.select().from(cartItems).where(eq(cartItems.id, cartItemId)).limit(1);
+  // Scoped to the caller's own cart: line ids are sequential, so an unscoped
+  // lookup would let anyone edit a stranger's cart.
+  const cartId = await getCurrentCartId();
+  if (!cartId || !Number.isInteger(quantity) || quantity > 50) return { error: "Item not found." };
+  const [line] = await db.select().from(cartItems).where(and(eq(cartItems.id, cartItemId), eq(cartItems.cartId, cartId))).limit(1);
   if (!line) return { error: "Item not found." };
 
   const [product] = await db.select().from(storeProducts).where(eq(storeProducts.id, line.storeProductId)).limit(1);
@@ -82,7 +87,9 @@ export async function updateCartItemQuantityAction(cartItemId: number, quantity:
 }
 
 export async function removeCartItemAction(cartItemId: number): Promise<ActionResult> {
-  await db.delete(cartItems).where(eq(cartItems.id, cartItemId));
+  const cartId = await getCurrentCartId();
+  if (!cartId) return { error: "Item not found." };
+  await db.delete(cartItems).where(and(eq(cartItems.id, cartItemId), eq(cartItems.cartId, cartId)));
   revalidateCart();
   return { success: true };
 }

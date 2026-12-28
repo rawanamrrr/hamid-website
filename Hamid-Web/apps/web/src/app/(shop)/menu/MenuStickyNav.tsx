@@ -48,7 +48,7 @@ export function MenuStickyNav({ sections }: { sections: { id: string; title: str
         {sections.map((s) => (
           <a key={s.id} data-id={s.id} href={`#${s.id}`}
             className={`flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-200 ${
-              activeId === s.id ? "bg-[#000000] text-[#FFE2C6]" : "bg-transparent text-[#8E7B6A] hover:bg-[#FFE2C6] hover:text-[#000000]"
+              activeId === s.id ? "bg-[#000000] text-[#FFE2C6]" : "bg-transparent text-[#6F5D4E] hover:bg-[#FFE2C6] hover:text-[#000000]"
             }`}>
             {s.title}
           </a>

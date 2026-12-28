@@ -36,7 +36,7 @@
   --color-on-surface: #000000;
   --color-on-surface-variant: #4A3026;
   --color-outline: #8E7B6A;
-  --color-outline-variant: #d2c3be;
+  --color-outline-variant: #b5a39c;
   --color-inverse-surface: #3e2d1a;
   --color-inverse-on-surface: #ffeedf;
   --color-surface-tint: #6d5a53;
@@ -122,8 +122,41 @@ body.font-arabic {
   font-family: var(--font-arabic-display), var(--font-cairo), "Inter", sans-serif;
 }
 
+/* Arabic letters join up, so any letter-spacing (Tailwind's tracking-*) tears
+   words into disconnected glyphs. Latin runs keep theirs via lang/dir. */
+html:lang(ar) body * {
+  letter-spacing: 0 !important;
+}
+
+:focus-visible {
+  outline: 2px solid #57392D;
+  outline-offset: 2px;
+}
+.on-dark :focus-visible {
+  outline-color: #FFE2C6;
+}
+
+/* Quick pulse on the element that was just acted on. */
+@keyframes pulseConfirm {
+  50% { transform: scale(1.06); }
+}
+.pulse-confirm {
+  animation: pulseConfirm 250ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .material-symbols-outlined {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  overflow: hidden;
+  max-width: 1em;
 }
 
 .pattern-overlay {
@@ -145,4 +178,24 @@ body.font-arabic {
 @keyframes floatBean {
   0%   { transform: translateY(0px)    rotate(var(--r, 0deg)); }
   100% { transform: translateY(-22px)  rotate(var(--r, 0deg)); }
+}
+
+/* --dock: height of whatever bar is pinned to the bottom (product buy bar, checkout total).
+   The cookie banner, the WhatsApp button and the footer all make room for it. */
+body { --dock: 0px; --float-min: calc(1.25rem + var(--dock)); }
+body:has([data-dock="all"]) { --dock: 4.75rem; }
+@media (max-width: 1023px) { body:has([data-dock="lg"]) { --dock: 3.5rem; } }
+@media (max-width: 767px) { body:has([data-dock="md"]) { --dock: 4.75rem; } }
+body:has([data-consent-banner]) { --float-min: calc(15.5rem + var(--dock)); }
+[data-consent-banner] { bottom: calc(0.75rem + var(--dock)); }
+
+/* Never under the header, never over a bottom bar, wherever the visitor dragged it. */
+.whatsapp-float { bottom: clamp(var(--float-min), var(--float-up, 0px), calc(100dvh - 4.25rem - var(--nav-offset, 60px))); }
+.whatsapp-float[data-side="right"] { right: 1rem; }
+.whatsapp-float[data-side="left"] { left: 1rem; }
+
+/* Room under the footer links so the floating button never covers them. */
+body:has(.whatsapp-float) footer { padding-bottom: calc(5.5rem + var(--dock)); }
+@media (min-width: 1440px) {
+  body:has(.whatsapp-float) footer { padding-bottom: var(--dock); }
 }

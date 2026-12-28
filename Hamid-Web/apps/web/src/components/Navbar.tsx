@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AddedToCartDialog } from "@/components/AddedToCartDialog";
 import { subscribeAddedToCart, type AddedToCartPayload } from "@/lib/cart/added-to-cart-bus";
 import { stripLocalePrefix } from "@/lib/i18n/client";
+import { useUi } from "@/components/site/locale-provider";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
 interface NavUser {
@@ -50,12 +51,12 @@ function BrandMark({ locale, height }: { locale: Locale; height: number }) {
   const wordmarkWidth = Math.round(height * (551 / 212));
 
   return (
-    <Link href="/" className="flex items-center gap-2.5 md:gap-3" aria-label="Hamid Afandi — home">
+    <Link href="/" className="flex items-center gap-2.5 md:gap-3" aria-label={locale === "ar" ? "حميد أفندي — الرئيسية" : "Hamid Afandi — home"}>
       <span className="relative shrink-0 flex items-center justify-center" style={{ width: iconWidth, height }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/brand/logo-icon-crisp.png"
-          alt="Hamid Afandi"
+          src="/brand/logo-icon-nav.webp"
+          alt=""
           width={iconWidth * 2}
           height={height * 2}
           className="h-full w-full object-contain"
@@ -65,8 +66,8 @@ function BrandMark({ locale, height }: { locale: Locale; height: number }) {
         <span className="relative shrink-0 flex items-center justify-center" style={{ width: wordmarkWidth, height }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand/wordmark-ar-crisp.png"
-            alt="حميد أفندي"
+            src="/brand/wordmark-ar-nav.webp"
+            alt=""
             width={wordmarkWidth * 2}
             height={height * 2}
             className="h-full w-full object-contain"
@@ -90,11 +91,12 @@ export default function Navbar({
   user,
   cartCount,
 }: {
-  dict: Dictionary;
+  dict: Pick<Dictionary, "nav" | "product">;
   locale: Locale;
   user: NavUser | null;
   cartCount: number;
 }) {
+  const ui = useUi();
   const pathname = stripLocalePrefix(usePathname());
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -162,6 +164,13 @@ export default function Navbar({
     document.documentElement.style.setProperty("--nav-offset", `${height}px`);
   }, [navVisible, scrolled]);
 
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setNavOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+
   // Lock page scroll while the mobile drawer is open.
   useEffect(() => {
     if (!navOpen) return;
@@ -195,7 +204,7 @@ export default function Navbar({
       }`}
     >
       {/* ── Top bar ── */}
-      <div className={`px-4 md:px-16 max-w-[1280px] mx-auto w-full transition-all duration-300 ease-in-out ${navPy}`}>
+      <div className={`${navOpen ? "bg-[#EEE5D4]" : ""} px-4 md:px-16 max-w-[1280px] mx-auto w-full transition-all duration-300 ease-in-out ${navPy}`}>
 
         {/* Mobile row: hamburger | logo+name | bag. Locked dir="ltr" so the
             hamburger/logo/cart trio keeps the same visual order in Arabic —
@@ -205,7 +214,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={toggleNav}
-            aria-label={navOpen ? "Close menu" : "Open menu"}
+            aria-label={navOpen ? ui.closeMenu : ui.openMenu}
             aria-expanded={navOpen}
             className="w-11 h-11 -ms-1.5 flex items-center justify-center text-[#000000] active:text-[#57392D] transition-colors shrink-0"
           >
@@ -325,7 +334,7 @@ export default function Navbar({
                 key={href}
                 href={href}
                 onClick={closeNav}
-                className={`block py-3 text-sm font-semibold uppercase tracking-widest border-b border-[#e8d5bc]/40 transition-colors ${
+                className={`block py-3.5 text-base font-semibold border-b border-[#e8d5bc]/40 transition-colors ${
                   pathname === href ? "text-[#57392D]" : "text-[#000000]"
                 }`}
               >
@@ -337,31 +346,31 @@ export default function Navbar({
               {user ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {canAccessDashboard && (
-                    <Link href="/admin" onClick={closeNav} className="text-sm font-semibold uppercase tracking-widest text-[#000000]">
+                    <Link href="/admin" onClick={closeNav} className="py-1.5 text-base font-semibold text-[#000000]">
                       {dict.nav.dashboard}
                     </Link>
                   )}
-                  <Link href="/account" onClick={closeNav} className="text-sm font-semibold uppercase tracking-widest text-[#000000]">
+                  <Link href="/account" onClick={closeNav} className="py-1.5 text-base font-semibold text-[#000000]">
                     {dict.nav.account}
                   </Link>
                   <form action={logoutAction}>
-                    <button type="submit" className="text-sm font-semibold uppercase tracking-widest text-[#000000]">
+                    <button type="submit" className="py-1.5 text-base font-semibold text-[#000000]">
                       {dict.nav.logout}
                     </button>
                   </form>
                 </div>
               ) : (
-                <Link href="/login" onClick={closeNav} className="text-sm font-semibold uppercase tracking-widest text-[#000000]">
+                <Link href="/login" onClick={closeNav} className="py-1.5 text-base font-semibold text-[#000000]">
                   {dict.nav.login}
                 </Link>
               )}
-              <LanguageSwitcher locale={locale} className="text-sm font-semibold uppercase tracking-widest text-[#57392D]" />
+              <LanguageSwitcher locale={locale} className="px-2 py-2 text-base font-semibold text-[#57392D]" />
             </div>
 
             <Link
               href="/store"
               onClick={closeNav}
-              className="block mt-4 bg-[#57392D] text-white text-center py-4 rounded-full text-xs font-semibold uppercase tracking-wider hover:bg-[#412B22] transition-colors"
+              className="block mt-4 bg-[#57392D] text-white text-center py-4 rounded-full text-base font-semibold hover:bg-[#412B22] transition-colors"
             >
               {dict.nav.orderNow}
             </Link>

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, FormError } from "@/components/ui/card";
 import { InstapayProofUpload } from "@/components/checkout/instapay-proof-upload";
+import { useErrorText, useUi } from "@/components/site/locale-provider";
 import type { CartLineView } from "@/lib/cart/queries";
 import type { SavedAddressView } from "@/lib/addresses/queries";
 import type { Dictionary, Locale } from "@/lib/i18n";
@@ -46,6 +47,9 @@ export function CheckoutForm({
   /** Governorates with a configured delivery fee (Admin → Settings). Empty = free-text input. */
   governorates?: string[];
 }) {
+  const ui = useUi();
+  const t = ui.checkout;
+  const err = useErrorText();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CheckoutTotalsPreview>({
@@ -74,6 +78,7 @@ export function CheckoutForm({
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutInput>({
+    mode: "onTouched",
     resolver: zodResolver(checkoutSchema) as unknown as Resolver<CheckoutInput>,
     // Delivery-address fields are conditionally rendered (hidden entirely for
     // Pickup). Without this, RHF keeps them registered after they unmount, so
@@ -171,7 +176,7 @@ export function CheckoutForm({
       </div>
       <div className={`mt-4 space-y-1.5 border-t border-outline-variant/60 pt-4 text-sm transition-opacity ${previewPending ? "opacity-60" : ""}`}>
         <div className="flex justify-between text-on-surface-variant">
-          <span>Price before discount</span>
+          <span>{t.beforeDiscount}</span>
           <span className={preview.discountTotalCents > 0 ? "line-through" : ""}>
             {formatMoney(preview.subtotalCents, "EGP", locale)}
           </span>
@@ -183,7 +188,7 @@ export function CheckoutForm({
               <span>-{formatMoney(preview.discountTotalCents, "EGP", locale)}</span>
             </div>
             <div className="flex justify-between font-semibold text-on-surface">
-              <span>Price after discount</span>
+              <span>{t.afterDiscount}</span>
               <span className="text-red-600 font-bold">{formatMoney(preview.subtotalCents - preview.discountTotalCents, "EGP", locale)}</span>
             </div>
           </>
@@ -209,7 +214,7 @@ export function CheckoutForm({
           Expands upward to show the full breakdown. Desktop keeps the sticky
           sidebar card below, and the pb-24 on the form leaves room so this
           bar never covers the last field/button. */}
-      <details className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/60 bg-surface-container-lowest shadow-[0_-8px_24px_-8px_rgba(0,0,0,0.15)] lg:hidden">
+      <details data-dock="lg" className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/60 bg-surface-container-lowest shadow-[0_-8px_24px_-8px_rgba(0,0,0,0.15)] lg:hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between p-4 font-display text-sm font-bold text-on-surface [&::-webkit-details-marker]:hidden">
           <span>{dict.checkout.orderSummary}</span>
           <span className={previewPending ? "opacity-60" : ""}>{formatMoney(preview.grandTotalCents, "EGP", locale)}</span>
@@ -218,13 +223,13 @@ export function CheckoutForm({
       </details>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:col-span-2 lg:pb-0">
-        <FormError>{serverError}</FormError>
+        <FormError>{err(serverError)}</FormError>
         {formErrorMessages.length > 0 && (
           <div className="rounded-xl border border-error/30 bg-error/5 p-3 text-xs text-error">
-            <p className="font-semibold">Please fix the following:</p>
+            <p className="font-semibold">{t.fix}</p>
             <ul className="mt-1 list-disc space-y-0.5 ps-4">
-              {formErrorMessages.map((m, i) => (
-                <li key={i}>{m}</li>
+              {[...new Set(formErrorMessages)].map((m, i) => (
+                <li key={i}>{err(m)}</li>
               ))}
             </ul>
           </div>
@@ -251,23 +256,23 @@ export function CheckoutForm({
             <CardContent className="space-y-4">
               <h2 className="font-display text-lg font-bold text-on-surface">{dict.checkout.contactInfo}</h2>
               {isLoggedIn && (
-                <p className="text-xs text-on-surface-variant">Who should we hand the order to at pickup?</p>
+                <p className="text-xs text-on-surface-variant">{t.pickupWho}</p>
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="guestContact.name">Full name</Label>
-                  <Input id="guestContact.name" {...register("guestContact.name")} />
-                  {errors.guestContact?.name && <p className="mt-1 text-xs text-error">{errors.guestContact.name.message}</p>}
+                  <Label htmlFor="guestContact.name">{t.fullName}</Label>
+                  <Input id="guestContact.name" autoComplete="name" {...register("guestContact.name")} />
+                  {errors.guestContact?.name && <p className="mt-1 text-xs text-error">{err(errors.guestContact.name.message)}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="guestContact.phone">Phone</Label>
-                  <Input id="guestContact.phone" {...register("guestContact.phone")} />
-                  {errors.guestContact?.phone && <p className="mt-1 text-xs text-error">{errors.guestContact.phone.message}</p>}
+                  <Label htmlFor="guestContact.phone">{t.phone}</Label>
+                  <Input id="guestContact.phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01012345678" {...register("guestContact.phone")} />
+                  {errors.guestContact?.phone && <p className="mt-1 text-xs text-error">{err(errors.guestContact.phone.message)}</p>}
                 </div>
               </div>
               <div>
-                <Label htmlFor="guestContact.email">Email (optional)</Label>
-                <Input id="guestContact.email" type="email" {...register("guestContact.email")} />
+                <Label htmlFor="guestContact.email">{t.email}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
+                <Input id="guestContact.email" type="email" autoComplete="email" dir="ltr" {...register("guestContact.email")} />
               </div>
             </CardContent>
           </Card>
@@ -303,7 +308,7 @@ export function CheckoutForm({
                       <span>
                         <span className="block font-semibold text-on-surface">
                           {a.label || a.recipientName}
-                          {a.isDefault && <span className="ms-2 text-xs font-normal text-on-surface-variant">(Default)</span>}
+                          {a.isDefault && <span className="ms-2 text-xs font-normal text-on-surface-variant">({t.default})</span>}
                         </span>
                         <span className="block text-on-surface-variant">{formatAddressLine(a)}</span>
                         <span className="block text-on-surface-variant">{a.phone}</span>
@@ -325,10 +330,10 @@ export function CheckoutForm({
                         setValue("newAddress", { isDefault: true } as CheckoutInput["newAddress"], { shouldValidate: true });
                       }}
                     />
-                    <span className="font-semibold text-on-surface">Use a different address</span>
+                    <span className="font-semibold text-on-surface">{t.different}</span>
                   </label>
                   {errors.addressId && addressMode === "saved" && (
-                    <p className="mt-1 text-xs text-error">{errors.addressId.message}</p>
+                    <p className="mt-1 text-xs text-error">{err(errors.addressId.message)}</p>
                   )}
                 </div>
               )}
@@ -337,30 +342,30 @@ export function CheckoutForm({
               <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="newAddress.recipientName">Recipient name</Label>
-                  <Input id="newAddress.recipientName" {...register("newAddress.recipientName")} />
+                  <Label htmlFor="newAddress.recipientName">{t.recipient}</Label>
+                  <Input id="newAddress.recipientName" autoComplete="name" {...register("newAddress.recipientName")} />
                   {errors.newAddress?.recipientName && (
-                    <p className="mt-1 text-xs text-error">{errors.newAddress.recipientName.message}</p>
+                    <p className="mt-1 text-xs text-error">{err(errors.newAddress.recipientName.message)}</p>
                   )}
                 </div>
                 <div>
-                  <Label htmlFor="newAddress.phone">Phone</Label>
-                  <Input id="newAddress.phone" {...register("newAddress.phone")} />
-                  {errors.newAddress?.phone && <p className="mt-1 text-xs text-error">{errors.newAddress.phone.message}</p>}
+                  <Label htmlFor="newAddress.phone">{t.phone}</Label>
+                  <Input id="newAddress.phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="01012345678" {...register("newAddress.phone")} />
+                  {errors.newAddress?.phone && <p className="mt-1 text-xs text-error">{err(errors.newAddress.phone.message)}</p>}
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <Label htmlFor="newAddress.governorate">Governorate</Label>
+                  <Label htmlFor="newAddress.governorate">{t.governorate}</Label>
                   {governorates.length > 0 ? (
                     <select
                       id="newAddress.governorate"
                       {...register("newAddress.governorate")}
                       defaultValue=""
-                      className="flex h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-sm text-on-surface"
+                      className="flex h-11 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-base text-on-surface md:text-sm"
                     >
                       <option value="" disabled>
-                        Select…
+                        {t.select}
                       </option>
                       {governorates.map((g) => (
                         <option key={g} value={g}>
@@ -372,39 +377,39 @@ export function CheckoutForm({
                     <Input id="newAddress.governorate" {...register("newAddress.governorate")} />
                   )}
                   {errors.newAddress?.governorate && (
-                    <p className="mt-1 text-xs text-error">{errors.newAddress.governorate.message}</p>
+                    <p className="mt-1 text-xs text-error">{err(errors.newAddress.governorate.message)}</p>
                   )}
                 </div>
                 <div>
-                  <Label htmlFor="newAddress.city">City</Label>
-                  <Input id="newAddress.city" {...register("newAddress.city")} />
+                  <Label htmlFor="newAddress.city">{t.city}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
+                  <Input id="newAddress.city" autoComplete="address-level2" {...register("newAddress.city")} />
                 </div>
                 <div>
-                  <Label htmlFor="newAddress.area">Area</Label>
+                  <Label htmlFor="newAddress.area">{t.area}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
                   <Input id="newAddress.area" {...register("newAddress.area")} />
                 </div>
               </div>
               <div>
-                <Label htmlFor="newAddress.street">Street</Label>
-                <Input id="newAddress.street" {...register("newAddress.street")} />
-                {errors.newAddress?.street && <p className="mt-1 text-xs text-error">{errors.newAddress.street.message}</p>}
+                <Label htmlFor="newAddress.street">{t.street}</Label>
+                <Input id="newAddress.street" autoComplete="street-address" {...register("newAddress.street")} />
+                {errors.newAddress?.street && <p className="mt-1 text-xs text-error">{err(errors.newAddress.street.message)}</p>}
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <Label htmlFor="newAddress.building">Building</Label>
+                  <Label htmlFor="newAddress.building">{t.building}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
                   <Input id="newAddress.building" {...register("newAddress.building")} />
                 </div>
                 <div>
-                  <Label htmlFor="newAddress.floor">Floor</Label>
+                  <Label htmlFor="newAddress.floor">{t.floor}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
                   <Input id="newAddress.floor" {...register("newAddress.floor")} />
                 </div>
                 <div>
-                  <Label htmlFor="newAddress.apartment">Apartment</Label>
+                  <Label htmlFor="newAddress.apartment">{t.apartment}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
                   <Input id="newAddress.apartment" {...register("newAddress.apartment")} />
                 </div>
               </div>
               <div>
-                <Label htmlFor="newAddress.landmark">Landmark (optional)</Label>
+                <Label htmlFor="newAddress.landmark">{t.landmark}{" "}<span className="font-normal text-on-surface-variant">({ui.optional})</span></Label>
                 <Input id="newAddress.landmark" {...register("newAddress.landmark")} />
               </div>
               <label className="flex items-center gap-2 text-sm text-on-surface">
@@ -414,7 +419,7 @@ export function CheckoutForm({
                   {...register("newAddress.isDefault")}
                   className="h-4 w-4 rounded border-outline-variant"
                 />
-                Save this address for next time
+                {t.saveAddress}
               </label>
               </>
               )}
@@ -427,7 +432,8 @@ export function CheckoutForm({
             <h2 className="font-display text-lg font-bold text-on-surface">{dict.checkout.discountCode}</h2>
             <div className="flex gap-2">
               <Input
-                placeholder="e.g. RAMADAN25"
+                aria-label={dict.checkout.discountCode}
+                placeholder={t.codeExample}
                 {...register("discountCode", {
                   onChange: (e) => {
                     const upper = e.target.value.toUpperCase();
@@ -443,13 +449,13 @@ export function CheckoutForm({
                 className="flex-1"
               />
               <Button type="button" variant="outline" onClick={applyDiscountCode} disabled={applyingDiscount || !discountCode?.trim()}>
-                {applyingDiscount ? "…" : "Apply"}
+                {applyingDiscount ? "…" : t.apply}
               </Button>
             </div>
             {appliedCode && !preview.discountError && preview.discountTotalCents > 0 && (
-              <p className="text-xs text-secondary">Code &ldquo;{appliedCode}&rdquo; applied.</p>
+              <p className="text-xs text-secondary">{t.applied} {appliedCode}</p>
             )}
-            {preview.discountError && <p className="text-xs text-error">{preview.discountError}</p>}
+            {preview.discountError && <p className="text-xs text-error">{err(preview.discountError)}</p>}
           </CardContent>
         </Card>
 
@@ -458,9 +464,10 @@ export function CheckoutForm({
             <fieldset>
               <legend className="font-display text-lg font-bold text-on-surface">{dict.checkout.paymentMethod}</legend>
               <div className="mt-3 space-y-3">
+                {paymentMethods.length === 0 && <p role="alert" className="text-sm text-error">{t.noMethods}</p>}
                 {paymentMethods.map((m) => (
                   <label key={m.code} className="flex items-center gap-2 text-sm">
-                    <input type="radio" value={m.code} {...register("paymentMethodCode")} /> {m.name}
+                    <input type="radio" value={m.code} {...register("paymentMethodCode")} /> {t.methods[m.code] ?? m.name}
                   </label>
                 ))}
               </div>
@@ -470,7 +477,7 @@ export function CheckoutForm({
               <div className="mt-4 space-y-4 rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-4">
                 {instapayDetails.number ? (
                   <div className="text-sm">
-                    <p className="font-semibold text-on-surface">Send your payment to:</p>
+                    <p className="font-semibold text-on-surface">{t.sendTo}</p>
                     <p className="mt-1 text-on-surface-variant">
                       {instapayDetails.number}
                       {instapayDetails.name ? ` — ${instapayDetails.name}` : ""}
@@ -478,20 +485,20 @@ export function CheckoutForm({
                   </div>
                 ) : (
                   <p className="text-xs text-on-surface-variant">
-                    InstaPay account details haven&apos;t been set up yet — contact us to get the payment number.
+                    {t.instapayMissing}
                   </p>
                 )}
 
                 <div>
                   <p className="mb-2 text-sm font-semibold text-on-surface">
-                    Upload payment screenshot <span className="text-error">*</span>
+                    {t.uploadProof} <span className="text-error">*</span>
                   </p>
                   <InstapayProofUpload onUploaded={(id) => setValue("paymentProofMediaId", id ?? undefined, { shouldValidate: true })} />
                   <p className="mt-2 text-xs text-on-surface-variant">
-                    Required — your order will be reviewed and approved once we verify the screenshot.
+                    {t.proofRequired}
                   </p>
                   {errors.paymentProofMediaId && (
-                    <p className="mt-1 text-xs text-error">{errors.paymentProofMediaId.message}</p>
+                    <p className="mt-1 text-xs text-error">{err(errors.paymentProofMediaId.message)}</p>
                   )}
                 </div>
               </div>
@@ -503,7 +510,7 @@ export function CheckoutForm({
           type="submit"
           size="lg"
           className="w-full"
-          disabled={isSubmitting || (paymentMethodCode === "instapay" && !paymentProofMediaId)}
+          disabled={isSubmitting || paymentMethods.length === 0 || (paymentMethodCode === "instapay" && !paymentProofMediaId)}
         >
           {isSubmitting ? "…" : dict.checkout.placeOrder}
         </Button>

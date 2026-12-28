@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PasswordStrength } from "@/components/ui/password-strength";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, FormError } from "@/components/ui/card";
+import { useErrorText } from "@/components/site/locale-provider";
 import type { Dictionary } from "@/lib/i18n";
 
-export function ResetPasswordForm({ dict, token }: { dict: Dictionary; token: string }) {
+export function ResetPasswordForm({ dict, token }: { dict: Pick<Dictionary, "auth">; token: string }) {
+  const err = useErrorText();
   const [state, formAction, pending] = useActionState(resetPasswordAction, null);
   const [newPassword, setNewPassword] = useState("");
   const done = state !== null && "success" in state;
@@ -19,7 +21,7 @@ export function ResetPasswordForm({ dict, token }: { dict: Dictionary; token: st
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{dict.auth.resetTitle}</CardTitle>
+          <h1 className="font-display text-2xl font-bold text-on-surface">{dict.auth.resetTitle}</h1>
         </CardHeader>
         <CardContent>
           <FormError>{dict.auth.resetInvalid}</FormError>
@@ -36,7 +38,7 @@ export function ResetPasswordForm({ dict, token }: { dict: Dictionary; token: st
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{dict.auth.resetTitle}</CardTitle>
+        <h1 className="font-display text-2xl font-bold text-on-surface">{dict.auth.resetTitle}</h1>
         <p className="mt-1 text-sm text-on-surface-variant">{dict.auth.resetSubtitle}</p>
       </CardHeader>
       <CardContent>
@@ -54,7 +56,7 @@ export function ResetPasswordForm({ dict, token }: { dict: Dictionary; token: st
         ) : (
           <form action={formAction} className="space-y-4">
             <input type="hidden" name="token" value={token} />
-            {state && "error" in state && <FormError>{state.error}</FormError>}
+            {state && "error" in state && <FormError>{err(state.error)}</FormError>}
             <div>
               <Label htmlFor="newPassword">{dict.auth.newPassword}</Label>
               <PasswordInput

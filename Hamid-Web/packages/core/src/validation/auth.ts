@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { phoneSchema } from "./address";
 
 export const registerSchema = z
   .object({
     fullName: z.string().min(2, "Name is too short").max(191),
     email: z.string().email().max(191),
-    phone: z.string().max(32).optional(),
+    phone: phoneSchema.optional().or(z.literal("")),
     password: z.string().min(8, "Password must be at least 8 characters").max(72),
     confirmPassword: z.string().min(8).max(72),
   })

@@ -1,107 +1,55 @@
 import { getDict, getLocale } from "@/lib/i18n";
 import { getBranches, localizeBranch, FALLBACK_BRANCH } from "@/lib/branches/queries";
 import { withDbTimeout } from "@/lib/db-timeout";
+import { ContactList } from "@/components/site/contact-list";
 
+/** Home page location block. The map is a picture that opens Google Maps, so nothing from Google loads here. */
 export default async function Locations() {
   const [dict, locale, rows] = await Promise.all([getDict(), getLocale(), withDbTimeout(getBranches()).catch(() => [])]);
-  const list = (rows.length > 0 ? rows : [FALLBACK_BRANCH]).map((b) => localizeBranch(b, locale));
-  const branches = list.map((b) => ({ name: b.name, address: b.address ?? "—", active: true }));
-  const primaryMapUrl = list[0]?.mapUrl ?? FALLBACK_BRANCH.mapUrl!;
-  const primaryAddress = list[0]?.address ?? FALLBACK_BRANCH.address!;
+  const branch = localizeBranch(rows[0] ?? FALLBACK_BRANCH, locale);
+  const mapUrl = branch.mapUrl ?? FALLBACK_BRANCH.mapUrl!;
+  const t = dict.home.locations;
+
   return (
-    <section className="py-12 md:py-20 bg-[#FFE2C6] overflow-hidden">
-      <div className="px-5 md:px-16 max-w-[1280px] mx-auto">
-
-        {/* Mobile layout */}
-        <div className="md:hidden space-y-5">
-          <div className="space-y-1">
-            <h2 className="font-[family-name:var(--font-plus-jakarta)] text-2xl font-semibold text-black">
-              {dict.home.locations.title}
-            </h2>
-            <p className="text-[#4A3026] text-sm">{dict.home.locations.subtitle}</p>
-          </div>
-
-          {/* Map first on mobile */}
-          <div className="w-full h-52 rounded-3xl overflow-hidden luxury-shadow">
-            <div
-              className="w-full h-full bg-cover bg-center"
-              style={{
-                backgroundImage: "url('/map.png')",
-              }}
-            />
-          </div>
-
-          {/* Info card */}
-          <div className="bg-white rounded-3xl luxury-shadow p-5 space-y-4">
+    <section id="location" className="bg-[#FFE2C6] py-12 md:py-20">
+      <div className="mx-auto grid max-w-[1280px] items-center gap-6 px-5 md:grid-cols-[1fr_1.6fr] md:gap-10 md:px-16">
+        <div>
+          <h2 className="font-[family-name:var(--font-plus-jakarta)] text-2xl font-semibold text-black md:text-[32px]">{t.title}</h2>
+          <p className="mt-2 text-sm text-[#4A3026] md:text-base">{t.subtitle}</p>
+          <div className="luxury-shadow mt-6 rounded-3xl bg-white p-5 md:p-6">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#FAECD2] flex items-center justify-center flex-shrink-0">
-                <span aria-hidden="true" className="material-symbols-outlined text-[#57392D] text-xl">location_on</span>
-              </div>
+              <span aria-hidden="true" className="material-symbols-outlined text-xl text-[#57392D]">location_on</span>
               <div>
-                <h4 className="font-bold text-black text-base">{list[0]?.name ?? dict.home.locations.branchName}</h4>
-                <p className="text-sm text-[#4A3026]">{primaryAddress}</p>
+                <h3 className="font-bold text-black">{branch.name}</h3>
+                {branch.address && <p className="text-sm text-[#4A3026]">{branch.address}</p>}
               </div>
             </div>
-            <div className="flex items-center gap-3 text-sm text-[#4A3026]">
-              <span aria-hidden="true" className="material-symbols-outlined text-[#57392D] text-base">schedule</span>
-              {list[0]?.hours ?? dict.home.locations.openDailyHours}
+            <div className="mt-3 flex items-center gap-3 text-sm text-[#4A3026]">
+              <span aria-hidden="true" className="material-symbols-outlined text-xl text-[#57392D]">schedule</span>
+              {branch.hours ?? t.openDailyHours}
             </div>
+            <ContactList whatsappLabel={dict.footer.whatsapp} className="mt-1 text-sm" linkClassName="text-[#4A3026] hover:text-[#57392D]" iconClassName="text-[#57392D]" />
             <a
-              href={primaryMapUrl}
+              href={mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full h-11 bg-[#57392D] text-white rounded-full text-xs font-semibold uppercase tracking-widest hover:bg-[#57392D] transition-all"
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#57392D] text-sm font-semibold text-white transition-colors hover:bg-[#412B22]"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[18px]">directions</span>
-              {dict.home.locations.getDirections}
+              {t.getDirections}
             </a>
           </div>
         </div>
-
-        {/* Desktop layout */}
-        <div className="hidden md:flex flex-row gap-6 items-center">
-          <div className="w-1/3 space-y-10">
-            <div className="space-y-3">
-              <h2 className="font-[family-name:var(--font-plus-jakarta)] text-[32px] font-semibold text-black">
-                {dict.home.locations.title}
-              </h2>
-              <p className="text-[#4A3026] text-base">{dict.home.locations.subtitle}</p>
-            </div>
-            <div className="space-y-4">
-              {branches.map(({ name, address, active }) => (
-                <div
-                  key={name}
-                  className={`p-6 rounded-2xl luxury-shadow flex items-start gap-4 ${active ? "bg-white" : "bg-white/50 border border-[#8E7B6A]/10"}`}
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[#57392D]">location_on</span>
-                  <div>
-                    <h4 className="font-bold text-black">{name}</h4>
-                    <p className="text-sm text-[#4A3026]">{address}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <a
-              href={primaryMapUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full h-12 border-2 border-[#57392D] text-[#57392D] rounded-full text-xs font-semibold uppercase tracking-widest hover:bg-[#57392D] hover:text-white transition-all"
-            >
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">directions</span>
-              {dict.home.locations.getDirections}
-            </a>
-          </div>
-
-          <div className="w-2/3 h-[500px] rounded-3xl overflow-hidden luxury-shadow">
-            <div
-              className="w-full h-full bg-cover bg-center"
-              style={{
-                backgroundImage: "url('/map.png')",
-              }}
-            />
-          </div>
-        </div>
-
+        <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="luxury-shadow block overflow-hidden rounded-3xl">
+          <img
+            src="/photos/map-mansoura.webp"
+            alt={`${t.getDirections}: ${branch.address ?? branch.name}`}
+            width={1082}
+            height={667}
+            loading="lazy"
+            className="h-60 w-full object-cover transition-transform duration-500 hover:scale-105 md:h-[440px]"
+          />
+        </a>
       </div>
     </section>
   );

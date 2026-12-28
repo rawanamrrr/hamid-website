@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getAboutHero } from "@/lib/content/queries";
-import { getDict } from "@/lib/i18n";
+import { getDict, getLocale } from "@/lib/i18n";
 import { SocialIconLinks } from "@/components/social-links";
 import About from "@/sections/About";
 import ImmersiveExperience from "@/sections/ImmersiveExperience";
 import InstagramGallery from "@/sections/InstagramGallery";
 import Newsletter from "@/sections/Newsletter";
+import { buildMetadata } from "@/lib/site";
+import { META } from "@/lib/content/pages";
 
-export const metadata: Metadata = {
-  title: "Our Story | Hamid Afandi",
-  description: "From a single coffee cart in downtown Cairo to a beloved Egyptian heritage coffee brand.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/about", ...META.about[locale] });
+}
 
 /** Shown until an image is set in Admin → About Page (or the DB is briefly unreachable). */
 const FALLBACK_HERO_IMAGE =
-  "/photos/story.jpg";
+  "/photos/story.webp";
 
 const STORY_IMAGES = [
   "https://images.unsplash.com/photo-1511920170033-f8396924c348?w=1200&q=80",
@@ -59,7 +61,7 @@ export default async function AboutPage() {
               <div className="relative aspect-[4/3] rounded-3xl overflow-hidden luxury-shadow">
                 <Image
                   src={STORY_IMAGES[i % STORY_IMAGES.length]}
-                  alt={chapter.title}
+                  alt={`${chapter.kicker}: ${chapter.title}`}
                   fill
                   sizes="(max-width: 768px) 100vw, 50vw"
                   className="object-cover transition-transform duration-700 hover:scale-105"
@@ -154,7 +156,7 @@ export default async function AboutPage() {
       </section>
 
       {/* Join Our Coffee Circle (Newsletter) Section */}
-      <Newsletter dict={dict} />
+      <Newsletter dict={{ newsletter: dict.home.newsletter }} />
     </div>
   );
 }

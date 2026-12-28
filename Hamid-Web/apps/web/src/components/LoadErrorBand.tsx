@@ -8,7 +8,7 @@ import Link from "next/link";
 export function LoadErrorBand({ message, retryLabel, href }: { message: string; retryLabel: string; href: string }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-5 py-20 text-center">
-      <span aria-hidden="true" className="material-symbols-outlined text-4xl text-[#FFE2C6]">wifi_off</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-4xl text-[#57392D]">wifi_off</span>
       <p className="text-sm leading-relaxed text-[#4A3026]">{message}</p>
       <Link
         href={href}

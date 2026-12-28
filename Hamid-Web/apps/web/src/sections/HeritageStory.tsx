@@ -183,8 +183,9 @@ export default async function HeritageStory() {
               }}
             >
               <img
-                src="/photos/story.jpg"
-                alt="Historic Cairo street"
+                src="/photos/story.webp"
+                alt={dict.home.heritage.storyTitle}
+                loading="lazy"
                 className="w-full h-full object-cover"
                 style={{ filter: "sepia(0.7) contrast(1.05) brightness(0.95)" }}
               />

@@ -44,7 +44,7 @@ export const getNotificationEmail = unstable_cache(getNotificationEmailImpl, ["s
   revalidate: SETTINGS_REVALIDATE_SECONDS,
 });
 
-const DEFAULT_SITE_NAME = { en: "Hamid Afandi", ar: "حامد أفندي" };
+const DEFAULT_SITE_NAME = { en: "Hamid Afandi", ar: "حميد أفندي" };
 
 /** Site name configured in Admin → Settings → General. */
 async function getSiteNameImpl(): Promise<{ en: string; ar: string }> {

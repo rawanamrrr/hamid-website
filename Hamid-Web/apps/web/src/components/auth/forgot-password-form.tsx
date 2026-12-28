@@ -6,17 +6,19 @@ import { requestPasswordResetAction } from "@/lib/auth/password-reset";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, FormError } from "@/components/ui/card";
+import { useErrorText } from "@/components/site/locale-provider";
 import type { Dictionary } from "@/lib/i18n";
 
-export function ForgotPasswordForm({ dict }: { dict: Dictionary }) {
+export function ForgotPasswordForm({ dict }: { dict: Pick<Dictionary, "auth"> }) {
+  const err = useErrorText();
   const [state, formAction, pending] = useActionState(requestPasswordResetAction, null);
   const sent = state !== null && "success" in state;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{dict.auth.forgotTitle}</CardTitle>
+        <h1 className="font-display text-2xl font-bold text-on-surface">{dict.auth.forgotTitle}</h1>
         <p className="mt-1 text-sm text-on-surface-variant">{dict.auth.forgotSubtitle}</p>
       </CardHeader>
       <CardContent>
@@ -26,10 +28,10 @@ export function ForgotPasswordForm({ dict }: { dict: Dictionary }) {
           </p>
         ) : (
           <form action={formAction} className="space-y-4">
-            {state && "error" in state && <FormError>{state.error}</FormError>}
+            {state && "error" in state && <FormError>{err(state.error)}</FormError>}
             <div>
               <Label htmlFor="email">{dict.auth.email}</Label>
-              <Input id="email" name="email" type="email" required autoComplete="email" />
+              <Input id="email" name="email" type="email" dir="ltr" required autoComplete="email" />
             </div>
             <Button type="submit" className="w-full" disabled={pending}>
               {pending ? "…" : dict.auth.forgotSubmit}

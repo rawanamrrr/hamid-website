@@ -4,12 +4,13 @@ import { getDict, getLocale } from "@/lib/i18n";
 import MenuPageClient from "./MenuPageClient";
 import { LoadErrorBand } from "@/components/LoadErrorBand";
 import { withDbTimeout } from "@/lib/db-timeout";
+import { buildMetadata } from "@/lib/site";
+import { META } from "@/lib/content/pages";
 
-export const metadata: Metadata = {
-  title: "Menu | Hamid Afandi",
-  description:
-    "Explore the full Hamid Afandi café menu — coffee, hot drinks, fresh juices, cocktails, milkshakes, smoothies, soft drinks, and desserts.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return buildMetadata({ locale, path: "/menu", ...META.menu[locale] });
+}
 
 // Note: this route reads the locale cookie (via getLocale), which forces
 // dynamic (per-request) rendering — an ISR `revalidate` export here would be
@@ -24,5 +25,5 @@ export default async function MenuPage() {
   if (sections === null) {
     return <LoadErrorBand message={dict.common.loadError} retryLabel={dict.common.retry} href="/menu" />;
   }
-  return <MenuPageClient sections={sections} heroImages={heroImages} dict={dict.menuPage} />;
+  return <MenuPageClient sections={sections} heroImages={heroImages} dict={dict.menuPage} locale={locale} />;
 }

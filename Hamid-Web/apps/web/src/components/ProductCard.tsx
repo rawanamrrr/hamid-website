@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { addToCartAction } from "@/lib/cart/actions";
 import { notifyAddedToCart } from "@/lib/cart/added-to-cart-bus";
 import { ShoppingCart, Check } from "lucide-react";
+import { useErrorText, useUi } from "@/components/site/locale-provider";
 
 interface ProductCardProps {
   productId?: number;
@@ -35,6 +36,8 @@ export default function ProductCard({
   addToCartLabel = "Add to Cart",
   addedLabel = "Added ✓",
 }: ProductCardProps) {
+  const ui = useUi();
+  const err = useErrorText();
   const [imgError, setImgError] = useState(false);
   const [pending, startTransition] = useTransition();
   const [added, setAdded] = useState(false);
@@ -63,12 +66,13 @@ export default function ProductCard({
           src={image}
           alt={alt}
           fill
+          sizes="(max-width: 640px) 50vw, 300px"
           className="object-cover transition-transform duration-700 group-hover:scale-105"
           onError={() => setImgError(true)}
         />
       ) : (
         <div className="w-full h-full flex items-center justify-center">
-          <span className="material-symbols-outlined text-[#8E7B6A] text-5xl sm:text-6xl">local_cafe</span>
+          <span className="material-symbols-outlined text-[#6F5D4E] text-5xl sm:text-6xl">local_cafe</span>
         </div>
       )}
       {badge && (
@@ -87,7 +91,7 @@ export default function ProductCard({
               star
             </span>
           </span>
-          <span className="sr-only">{rating} out of 5 stars</span>
+          <span className="sr-only">{rating} {ui.outOf5}</span>
         </span>
       )}
     </div>
@@ -95,7 +99,7 @@ export default function ProductCard({
 
   const InfoBlock = (
     <div>
-      <p className="text-[#8E7B6A] text-[10px] sm:text-xs uppercase tracking-wider mb-1">{tag}</p>
+      <p className="text-[#6F5D4E] text-[10px] sm:text-xs uppercase tracking-wider mb-1">{tag}</p>
       <h3 className="font-[family-name:var(--font-plus-jakarta)] text-sm sm:text-lg font-semibold text-[#000000] leading-snug line-clamp-2 min-h-[2.5rem] sm:min-h-[3.25rem]">
         {name}
       </h3>
@@ -120,7 +124,7 @@ export default function ProductCard({
                 {price}
               </span>
               {compareAtPrice && (
-                <span className="text-[#8E7B6A] text-xs sm:text-sm line-through">{compareAtPrice}</span>
+                <span className="text-[#6F5D4E] text-xs sm:text-sm line-through">{compareAtPrice}</span>
               )}
             </p>
             <button
@@ -128,7 +132,7 @@ export default function ProductCard({
               onClick={handleAddToCart}
               disabled={pending || !productId}
               aria-label={added ? addedLabel : addToCartLabel}
-              className="sm:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#000000] text-white active:scale-95 transition-all disabled:opacity-60"
+              className={`${added ? "pulse-confirm " : ""}sm:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#000000] text-white active:scale-95 transition-all disabled:opacity-60`}
             >
               {added ? <Check size={18} /> : <ShoppingCart size={18} />}
             </button>
@@ -137,14 +141,14 @@ export default function ProductCard({
             type="button"
             onClick={handleAddToCart}
             disabled={pending || !productId}
-            className="hidden sm:flex mt-3 w-full items-center justify-center gap-2 rounded-full bg-[#000000] py-3 text-xs font-semibold uppercase tracking-widest text-white transition-colors hover:bg-[#57392D] disabled:opacity-60"
+            className={`${added ? "pulse-confirm " : ""}hidden sm:flex mt-3 w-full items-center justify-center gap-2 rounded-full bg-[#000000] py-3 text-xs font-semibold uppercase tracking-widest text-white transition-colors hover:bg-[#57392D] disabled:opacity-60`}
           >
             {added ? addedLabel : addToCartLabel}
             {added ? <Check size={18} /> : <ShoppingCart size={18} />}
           </button>
           {error && (
             <p role="alert" className="mt-2 text-[11px] sm:text-xs leading-snug text-red-700">
-              {error}
+              {err(error)}
             </p>
           )}
         </div>

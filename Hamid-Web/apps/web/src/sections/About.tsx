@@ -11,9 +11,10 @@ export default async function About({ showCta = true }: { showCta?: boolean }) {
         <div className="w-full md:w-1/2 relative">
           <div className="relative z-10 w-full h-64 md:h-[500px] rounded-3xl overflow-hidden luxury-shadow">
             <Image
-              src="/photos/story.jpg"
-              alt="Historic Cairo coffee house"
+              src="/photos/story.webp"
+              alt={dict.home.about.title}
               fill
+              sizes="(max-width: 768px) 100vw, 50vw"
               className="object-cover grayscale hover:grayscale-0 transition-all duration-1000"
             />
           </div>

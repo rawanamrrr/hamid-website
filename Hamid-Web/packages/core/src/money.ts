@@ -26,7 +26,7 @@ export function formatMoney(cents: number, currency = "EGP", locale = "en"): str
     maximumFractionDigits: 2,
     numberingSystem: "latn",
   }).format(cents / 100);
-  return `${amount} ${currency}`;
+  return `${amount} ${locale === "ar" && currency === "EGP" ? "ج.م" : currency}`;
 }
 
 export function addCents(...values: number[]): number {

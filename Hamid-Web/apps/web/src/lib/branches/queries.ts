@@ -3,6 +3,7 @@ import { cache } from "react";
 import { asc } from "drizzle-orm";
 import { db, branchLocations } from "@hamid/db";
 import type { Locale } from "@hamid/core";
+import { MAP_URL } from "@/lib/contact-info";
 
 /** Raw bilingual row — both languages are always present so admin editing and locale switching never lose data. */
 export interface BranchView {
@@ -32,7 +33,7 @@ export const FALLBACK_BRANCH: BranchView = {
   address: "Taksem Khattab, Mansoura",
   addressAr: "تقسيم خطاب، المنصورة",
   hours: "Open Daily",
-  mapUrl: "https://maps.google.com/?q=Taksem+Khattab+Mansoura",
+  mapUrl: MAP_URL,
 };
 
 /**
@@ -64,7 +65,8 @@ export function localizeBranch(branch: BranchView, locale: Locale): LocalizedBra
     id: branch.id,
     name: (locale === "ar" && branch.nameAr) || branch.name,
     address: (locale === "ar" && branch.addressAr) || branch.address,
-    hours: branch.hours,
+    // The stock English "Open Daily" is dropped so pages show their own translated label.
+    hours: branch.hours === "Open Daily" ? null : branch.hours,
     mapUrl: branch.mapUrl,
   };
 }

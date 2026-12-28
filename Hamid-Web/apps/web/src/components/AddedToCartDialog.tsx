@@ -42,8 +42,8 @@ export function AddedToCartDialog({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8E7B6A] hover:bg-[#FCE8CD]/60 active:scale-95 transition-all"
+          aria-label={isArabic ? "إغلاق" : "Close"}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#6F5D4E] hover:bg-[#FCE8CD]/60 active:scale-95 transition-all"
         >
           <X size={15} />
         </button>
@@ -58,7 +58,7 @@ export function AddedToCartDialog({
           )}
           <div className="min-w-0 flex-1">
             {productName && <p className="truncate text-xs font-bold text-[#57392D] sm:text-sm">{productName}</p>}
-            {productMeta && <p className="truncate text-[11px] text-[#8E7B6A] font-medium sm:text-xs mt-0.5">{productMeta}</p>}
+            {productMeta && <p className="truncate text-[11px] text-[#6F5D4E] font-medium sm:text-xs mt-0.5">{productMeta}</p>}
           </div>
         </div>
       )}

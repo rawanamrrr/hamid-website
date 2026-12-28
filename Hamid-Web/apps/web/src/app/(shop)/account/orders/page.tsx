@@ -1,41 +1,40 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { formatMoney, toCents } from "@hamid/core";
-import type { OrderStatus } from "@hamid/db";
 import { getSessionUser } from "@/lib/auth/rbac";
 import { getOrCreateCustomer, getCustomerOrders } from "@/lib/account/queries";
 import { getLocale } from "@/lib/i18n";
+import { buildMetadata } from "@/lib/site";
+import { UI } from "@/lib/i18n/ui";
+import { META } from "@/lib/content/pages";
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending: "Pending",
-  confirmed: "Confirmed",
-  preparing: "Preparing",
-  out_for_delivery: "Out for delivery",
-  ready_for_pickup: "Ready for pickup",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return { ...buildMetadata({ locale, path: "/account/orders", ...META.account[locale] }), robots: { index: false } };
+}
 
 export default async function AccountOrdersPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login?callbackUrl=/account/orders");
 
   const [locale, customer] = await Promise.all([getLocale(), getOrCreateCustomer(Number(user.id))]);
+  const ui = UI[locale].account;
   const orders = await getCustomerOrders(customer.id);
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-12 md:px-16 md:py-16">
       <Link href="/account" className="mb-6 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-        <ChevronLeft size={16} /> My Account
+        <ChevronLeft size={16} className="rtl:rotate-180" /> {ui.title}
       </Link>
-      <h1 className="mb-8 font-display text-2xl font-bold text-on-surface">My Orders</h1>
+      <h1 className="mb-8 font-display text-2xl font-bold text-on-surface">{ui.orders}</h1>
 
       {orders.length === 0 ? (
         <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-10 text-center">
-          <p className="text-on-surface-variant">You haven&apos;t placed any orders yet.</p>
+          <p className="text-on-surface-variant">{ui.noOrders}</p>
           <Link href="/store" className="mt-4 inline-block font-semibold text-primary hover:underline">
-            Start shopping
+            {ui.startShopping}
           </Link>
         </div>
       ) : (
@@ -48,12 +47,12 @@ export default async function AccountOrdersPage() {
             >
               <div>
                 <p className="font-mono text-sm font-semibold text-on-surface">{o.orderNumber}</p>
-                <p className="text-xs text-on-surface-variant">{new Date(o.placedAt).toLocaleDateString()}</p>
+                <p className="text-xs text-on-surface-variant">{new Date(o.placedAt).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</p>
               </div>
               <div className="text-end">
                 <p className="font-semibold text-on-surface">{formatMoney(toCents(o.grandTotal), o.currency, locale)}</p>
                 <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-xs text-on-surface-variant">
-                  {STATUS_LABEL[o.status]}
+                  {UI[locale].status[o.status]}
                 </span>
               </div>
             </Link>

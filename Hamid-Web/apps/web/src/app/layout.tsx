@@ -5,6 +5,11 @@ import "./globals.css";
 import { getLocale, dir } from "@/lib/i18n";
 import { getSiteName } from "@/lib/settings/queries";
 import { withDbTimeout } from "@/lib/db-timeout";
+import { BRAND, buildMetadata, siteUrl } from "@/lib/site";
+import { ICON_FONT_URL } from "@/lib/icons";
+import { UI } from "@/lib/i18n/ui";
+import { META } from "@/lib/content/pages";
+import { LocaleProvider } from "@/components/site/locale-provider";
 
 // Brand identity fonts (see Hamid Launch Kit PDF): the kit specifies Optima
 // for headings and Lovelo for subheadings/labels. Neither is a free/Google
@@ -24,12 +29,13 @@ const anton = Anton({
   subsets: ["latin"],
   variable: "--font-subheading",
   weight: ["400"],
+  preload: false,
 });
 // Arabic body copy — Cairo has a full weight range and reads well at small sizes.
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
   variable: "--font-cairo",
-  weight: ["400", "500", "600", "700", "800"],
+  preload: false,
 });
 // Arabic headings/brand wordmark — El Messiri is the closest free stand-in
 // for Lafet (a paid Arabic display face) available until the licensed font
@@ -42,10 +48,10 @@ const elMessiri = El_Messiri({
 
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, siteName] = await Promise.all([getLocale(), withDbTimeout(getSiteName()).catch(() => null)]);
-  const name = (locale === "ar" ? siteName?.ar : siteName?.en) ?? "Hamid Afandi";
+  const name = (locale === "ar" ? siteName?.ar : siteName?.en) || BRAND[locale];
   return {
-    title: `${name.toUpperCase()} | Modern Egyptian Heritage Coffee`,
-    description: "Premium coffee, deeply rooted in tradition, crafted for modern coffee lovers.",
+    ...buildMetadata({ locale, path: "", title: `${name} | ${META.home[locale].title}`, description: META.home[locale].description }),
+    metadataBase: new URL(siteUrl()),
   };
 }
 
@@ -81,10 +87,8 @@ export default async function RootLayout({
   return (
     <html lang={locale} dir={direction} className="scroll-smooth" data-scroll-behavior="smooth">
       <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-          rel="stylesheet"
-        />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href={ICON_FONT_URL} rel="stylesheet" />
       </head>
       <body
         className={`${inter.variable} ${arsenal.variable} ${anton.variable} ${cairo.variable} ${elMessiri.variable} ${locale === "ar" ? "font-arabic" : ""}`}
@@ -93,9 +97,9 @@ export default async function RootLayout({
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[100] focus:rounded-lg focus:bg-black focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
         >
-          Skip to content
+          {UI[locale].skip}
         </a>
-        {children}
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>
     </html>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useUi } from "@/components/site/locale-provider";
 import ProductCard from "@/components/ProductCard";
 import type { StoreProductView } from "@/lib/store/queries";
 
@@ -19,6 +20,7 @@ export function CategoryProductRow({
   addedLabel,
   swipeHint,
 }: CategoryProductRowProps) {
+  const ui = useUi();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: "left" | "right") => {
@@ -40,7 +42,7 @@ export function CategoryProductRow({
           <button
             type="button"
             onClick={() => scroll("left")}
-            aria-label="Previous products"
+            aria-label={ui.previous}
             className="w-9 h-9 rounded-full border border-[#8E7B6A]/40 flex items-center justify-center text-[#57392D] hover:bg-[#57392D] hover:text-white hover:border-[#57392D] active:scale-95 transition-all"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-lg select-none">
@@ -50,7 +52,7 @@ export function CategoryProductRow({
           <button
             type="button"
             onClick={() => scroll("right")}
-            aria-label="Next products"
+            aria-label={ui.next}
             className="w-9 h-9 rounded-full border border-[#8E7B6A]/40 flex items-center justify-center text-[#57392D] hover:bg-[#57392D] hover:text-white hover:border-[#57392D] active:scale-95 transition-all"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-lg select-none">
@@ -87,9 +89,11 @@ export function CategoryProductRow({
       </div>
 
       {/* Swipe Hint Text */}
-      <p className="text-center text-xs md:text-sm font-bold text-[#57392D] mt-4 tracking-wide">
-        {swipeHint ?? "Swipe to see more →"}
-      </p>
+      {products.length > 2 && (
+        <p className="md:hidden text-center text-xs font-bold text-[#57392D] mt-4 tracking-wide">
+          {swipeHint ?? "Swipe to see more →"}
+        </p>
+      )}
     </div>
   );
 }

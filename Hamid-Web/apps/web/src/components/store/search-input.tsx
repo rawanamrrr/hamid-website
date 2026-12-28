@@ -3,8 +3,10 @@
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { useUi } from "@/components/site/locale-provider";
 
 export function StoreSearchInput({ placeholder }: { placeholder: string }) {
+  const ui = useUi();
   const router = useRouter();
   const searchParams = useSearchParams();
   const q = searchParams.get("q") ?? "";
@@ -34,14 +36,14 @@ export function StoreSearchInput({ placeholder }: { placeholder: string }) {
 
   return (
     <div className="relative mx-auto mb-8 w-full max-w-md">
-      <Search size={16} className="pointer-events-none absolute inset-y-0 start-4 my-auto text-[#8E7B6A]" aria-hidden="true" />
+      <Search size={16} className="pointer-events-none absolute inset-y-0 start-4 my-auto text-[#6F5D4E]" aria-hidden="true" />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-full border border-[#e8d5bc]/60 bg-white py-2.5 ps-11 pe-11 text-sm text-[#000000] placeholder:text-[#8E7B6A] focus:border-[#57392D] focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+        className="w-full rounded-full border border-[#8E7B6A] bg-white py-2.5 ps-11 pe-11 text-base md:text-sm text-[#000000] placeholder:text-[#6F5D4E] focus:border-[#57392D] focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
       />
       {value && (
         <button
@@ -50,8 +52,8 @@ export function StoreSearchInput({ placeholder }: { placeholder: string }) {
             setValue("");
             pushQuery("");
           }}
-          aria-label="Clear search"
-          className="absolute inset-y-0 end-4 my-auto text-[#8E7B6A] hover:text-black"
+          aria-label={ui.clearSearch}
+          className="absolute inset-y-0 end-4 my-auto text-[#6F5D4E] hover:text-black"
         >
           <X size={16} />
         </button>

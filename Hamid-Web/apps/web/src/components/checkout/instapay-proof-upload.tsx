@@ -2,11 +2,14 @@
 
 import { useRef, useState } from "react";
 import { Upload, CheckCircle2 } from "lucide-react";
+import { useErrorText, useUi } from "@/components/site/locale-provider";
 import { Button } from "@/components/ui/button";
 import { presignCheckoutPaymentProofUploadAction, confirmCheckoutPaymentProofAction } from "@/lib/payments/actions";
 
 /** Required InstaPay screenshot upload shown at checkout, before the order is placed. */
 export function InstapayProofUpload({ onUploaded }: { onUploaded: (mediaId: number | null) => void }) {
+  const ui = useUi();
+  const err = useErrorText();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
@@ -73,14 +76,14 @@ export function InstapayProofUpload({ onUploaded }: { onUploaded: (mediaId: numb
       />
       <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading}>
         <Upload size={16} />
-        {uploading ? "Uploading…" : uploadedName ? "Replace screenshot" : "Upload payment screenshot"}
+        {uploading ? ui.uploading : uploadedName ? ui.checkout.replaceProof : ui.checkout.uploadProof}
       </Button>
       {uploadedName && !error && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-secondary">
-          <CheckCircle2 size={14} /> {uploadedName} uploaded.
+          <CheckCircle2 size={14} /> {ui.checkout.proofUploaded} {uploadedName}
         </p>
       )}
-      {error && <p className="mt-2 text-xs text-error">{error}</p>}
+      {error && <p className="mt-2 text-xs text-error">{err(error)}</p>}
     </div>
   );
 }
