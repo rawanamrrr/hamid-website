@@ -499,7 +499,7 @@ const LESSONS: Entry[] = [
     key: "l:cancel-order", kind: "lesson", page: "/admin/orders", needs: ["orders.manage"], popular: 45,
     title: t("إلغاء طلب", "Cancel an order"),
     ask: "الغي طلب | cancel an order | العميل لغى الاوردر | customer wants to cancel | الغاء اوردر | delete an order | احذف طلب | امسح اوردر | remove an order | refund an order | ارجع فلوس العميل | العميل رجع الطلب",
-    text: t("اختر الحالة «cancelled». انتبه لأمرين:\n- المخزون لا يعود تلقائيًا؛ زده بيدك من المنتج.\n- إعادة المال تتم خارج النظام، فلا يوجد استرداد آلي.\nوالطلبات لا تُحذف، حتى يبقى السجل كاملًا.", "Choose the status cancelled. Two things to know:\n- Stock is not put back automatically; add it by hand on the product.\n- Money is returned outside the system; there is no automatic refund.\nOrders cannot be deleted, so the record stays complete."),
+    text: t("اختر الحالة «cancelled». انتبه لأمرين:\n- المخزون يعود تلقائيًا، فلا تزده بيدك. وإن أعدت الطلب من الإلغاء خُصمت الكمية من جديد.\n- إعادة المال تتم خارج النظام، فلا يوجد استرداد آلي.\nوالطلبات لا تُحذف، حتى يبقى السجل كاملًا.", "Choose the status cancelled. Two things to know:\n- Stock is put back automatically, so do not add it by hand. If you bring the order back, it is taken out again.\n- Money is returned outside the system; there is no automatic refund.\nOrders cannot be deleted, so the record stays complete."),
     steps: [
       go("/admin/orders", "text=View", "اضغط «View» أمام الطلب.", "Press View beside the order."),
       fill("/admin/orders/*", "main select", "اختر «cancelled».", "Choose cancelled."),
@@ -773,8 +773,8 @@ const FACTS: Entry[] = [
     title: t("متى ينقص المخزون؟", "When does stock go down?"),
     ask: "does the stock change when a customer orders | المخزون بينقص امتى | when does stock decrease | does cancelling return the stock | لما الغي طلب المخزون بيرجع | is stock automatic | المخزون بيتخصم لوحده | what happens when stock is zero | المنتج لما يخلص ايه اللي يحصل",
     text: t(
-      "ينقص تلقائيًا لحظة إرسال العميل للطلب، ولا يمكن طلب كمية أكبر من المتاح. إلغاء الطلب لا يعيد الكمية؛ زدها بيدك من المنتج. وعند الصفر يبقى المنتج ظاهرًا لكن لا يمكن شراؤه.",
-      "It goes down automatically the moment a customer places an order, and nobody can order more than is available. Cancelling does not put it back; add it by hand on the product. At zero the product still shows, but cannot be bought.",
+      "ينقص تلقائيًا لحظة إرسال العميل للطلب، ولا يمكن طلب كمية أكبر من المتاح. وإلغاء الطلب يعيد الكمية تلقائيًا. وعند الصفر يبقى المنتج ظاهرًا لكن لا يمكن شراؤه.",
+      "It goes down automatically the moment a customer places an order, and nobody can order more than is available. Cancelling the order puts it back automatically. At zero the product still shows, but cannot be bought.",
     ),
     see: ["l:edit-stock", "live:low-stock"],
   },

@@ -40,6 +40,7 @@ export function StatusUpdater({ orderId, currentStatus }: { orderId: number; cur
         disabled={pending || status === currentStatus}
         onClick={() =>
           startTransition(async () => {
+            setError(null);
             const res = await updateOrderStatusAction(orderId, status);
             if ("error" in res) setError(res.error);
             else router.refresh();

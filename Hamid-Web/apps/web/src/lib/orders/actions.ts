@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
-import { db, orders, orderStatusHistory, type OrderStatus } from "@hamid/db";
+import { db, type OrderStatus } from "@hamid/db";
 import { guardPermission, type ActionResult } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/activity/log";
+import { changeOrderStatus, OrderStatusError } from "./status";
 
 const VALID_STATUSES: OrderStatus[] = [
   "pending",
@@ -22,14 +22,22 @@ export async function updateOrderStatusAction(orderId: number, status: OrderStat
 
   if (!VALID_STATUSES.includes(status)) return { error: "Invalid status." };
 
-  await db.transaction(async (tx) => {
-    await tx.update(orders).set({ status }).where(eq(orders.id, orderId));
-    await tx.insert(orderStatusHistory).values({ orderId, status, note: note || null, changedBy: Number(guard.id) });
-  });
+  let stockChanged: boolean;
+  try {
+    stockChanged = await db.transaction((tx) => changeOrderStatus(tx, { orderId, status, note: note || null, changedBy: Number(guard.id) }));
+  } catch (err) {
+    if (err instanceof OrderStatusError) return { error: err.message };
+    throw err;
+  }
 
   await logActivity({ actorUserId: Number(guard.id), action: "order.status_changed", entityType: "order", entityId: orderId, changes: { status } });
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);
+  if (stockChanged) {
+    revalidatePath("/admin/store/products");
+    revalidatePath("/store");
+    revalidatePath("/");
+  }
   return { success: true };
 }

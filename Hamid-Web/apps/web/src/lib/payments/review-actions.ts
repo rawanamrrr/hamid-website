@@ -25,7 +25,8 @@ export async function reviewPaymentAction(
       .where(eq(payments.id, paymentId));
 
     if (decision === "approved") {
-      const [order] = await tx.select().from(orders).where(eq(orders.id, payment.orderId)).limit(1);
+      // Locked, so an order being cancelled at this moment is not confirmed again.
+      const [order] = await tx.select().from(orders).where(eq(orders.id, payment.orderId)).limit(1).for("update");
       if (order && order.status === "pending") {
         await tx.update(orders).set({ status: "confirmed" }).where(eq(orders.id, order.id));
         await tx.insert(orderStatusHistory).values({
