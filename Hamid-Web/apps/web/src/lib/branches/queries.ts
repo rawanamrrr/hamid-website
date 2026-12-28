@@ -55,7 +55,7 @@ export const FALLBACK_BRANCHES: BranchView[] = [
     nameAr: "فرع كفر الشيخ",
     address: "Port Said St., Bella, Kafr El Sheikh",
     addressAr: "شارع بورسعيد، بيلا، كفر الشيخ",
-    phone: null,
+    phone: "01011822600",
     hours: null,
     mapUrl: "https://maps.app.goo.gl/LqKEwBZG7facwuRr5",
   },
