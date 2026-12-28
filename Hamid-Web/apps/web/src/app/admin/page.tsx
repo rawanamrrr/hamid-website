@@ -1,5 +1,5 @@
 import { count, sum, eq, inArray, lt, and, isNull, desc, gte, sql } from "drizzle-orm";
-import { db, orders, payments, storeProducts, orderItems, storeProductTranslations, customers, users } from "@hamid/db";
+import { db, orders, payments, paymentMethods, storeProducts, orderItems, storeProductTranslations, customers, users } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
 import Link from "next/link";
 import Image from "next/image";
@@ -13,7 +13,8 @@ async function getKpis() {
   const [[orderCount], [revenue], [pendingPayments], [lowStock], [customerCount]] = await Promise.all([
     db.select({ value: count() }).from(orders),
     db.select({ value: sum(orders.grandTotal) }).from(orders).where(eq(orders.status, "completed")),
-    db.select({ value: count() }).from(payments).where(inArray(payments.status, ["pending", "submitted"])),
+    // InstaPay only, like the Payments page: cash on delivery has no transfer to review.
+    db.select({ value: count() }).from(payments).innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId)).where(and(eq(paymentMethods.code, "instapay"), inArray(payments.status, ["pending", "submitted"]))),
     db.select({ value: count() }).from(storeProducts).where(and(eq(storeProducts.isActive, true), lt(storeProducts.stockQty, 10), isNull(storeProducts.deletedAt))),
     db.select({ value: count() }).from(customers),
   ]);
