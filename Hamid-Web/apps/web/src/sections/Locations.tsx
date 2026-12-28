@@ -1,13 +1,13 @@
 import { getDict, getLocale } from "@/lib/i18n";
-import { getBranches, localizeBranch, FALLBACK_BRANCH } from "@/lib/branches/queries";
+import { getBranches, localizeBranch, FALLBACK_BRANCHES } from "@/lib/branches/queries";
 import { withDbTimeout } from "@/lib/db-timeout";
 import { ContactList } from "@/components/site/contact-list";
 
 /** Home page location block. The map is a picture that opens Google Maps, so nothing from Google loads here. */
 export default async function Locations() {
   const [dict, locale, rows] = await Promise.all([getDict(), getLocale(), withDbTimeout(getBranches()).catch(() => [])]);
-  const branch = localizeBranch(rows[0] ?? FALLBACK_BRANCH, locale);
-  const mapUrl = branch.mapUrl ?? FALLBACK_BRANCH.mapUrl!;
+  const branch = localizeBranch(rows[0] ?? FALLBACK_BRANCHES[0], locale);
+  const mapUrl = branch.mapUrl ?? FALLBACK_BRANCHES[0].mapUrl!;
   const t = dict.home.locations;
 
   return (

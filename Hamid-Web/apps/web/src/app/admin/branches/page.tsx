@@ -10,8 +10,8 @@ export default async function AdminBranchesPage() {
     <div>
       <h1 className="font-display text-2xl font-bold text-on-surface">Branches</h1>
       <p className="mt-1 text-sm text-on-surface-variant">
-        The list of locations shown on your public Branches page. Add a name and a Google Maps link — address and hours
-        are optional.
+        The list of locations shown on your public Branches page. Add a name and a Google Maps link — address,
+        phone and hours are optional.
       </p>
 
       <div className="mt-6">
@@ -27,6 +27,7 @@ export default async function AdminBranchesPage() {
               nameAr: b.nameAr,
               address: b.address,
               addressAr: b.addressAr,
+              phone: b.phone,
               hours: b.hours,
               mapUrl: b.mapUrl,
             }))}

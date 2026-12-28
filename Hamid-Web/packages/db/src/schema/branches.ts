@@ -34,6 +34,7 @@ export const branchLocations = mysqlTable("branch_locations", {
   nameAr: varchar("name_ar", { length: 191 }),
   address: varchar("address", { length: 255 }),
   addressAr: varchar("address_ar", { length: 255 }),
+  phone: varchar("phone", { length: 32 }),
   hours: varchar("hours", { length: 191 }),
   mapUrl: varchar("map_url", { length: 512 }),
   ...timestamps,

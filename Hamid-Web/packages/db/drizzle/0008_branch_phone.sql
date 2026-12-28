@@ -1,0 +1,1 @@
+ALTER TABLE `branch_locations` ADD `phone` varchar(32);

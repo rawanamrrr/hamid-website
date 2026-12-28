@@ -10,6 +10,7 @@ export interface BranchInput {
   nameAr?: string;
   address?: string;
   addressAr?: string;
+  phone?: string;
   hours?: string;
   mapUrl?: string;
 }
@@ -19,6 +20,7 @@ function validate(input: BranchInput): string | null {
   if (input.mapUrl && input.mapUrl.trim() && !/^https?:\/\//.test(input.mapUrl.trim())) {
     return "The Google Maps link must be a full URL starting with https://";
   }
+  if (input.phone?.trim() && !/^\+?[\d\s-]{8,20}$/.test(input.phone.trim())) return "Enter a valid phone number, e.g. 01012345678";
   return null;
 }
 
@@ -28,6 +30,7 @@ function clean(input: BranchInput) {
     nameAr: input.nameAr?.trim() || null,
     address: input.address?.trim() || null,
     addressAr: input.addressAr?.trim() || null,
+    phone: input.phone?.trim() || null,
     hours: input.hours?.trim() || null,
     mapUrl: input.mapUrl?.trim() || null,
   };

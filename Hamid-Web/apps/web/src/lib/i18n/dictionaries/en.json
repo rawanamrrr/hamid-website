@@ -218,8 +218,8 @@
     "itemPlural": "items",
     "footerKicker": "Can't decide?",
     "footerTitle": "Visit Us In Person",
-    "footerBody": "Come experience the aromas, the warmth, and the heritage — in our Mansoura branch.",
-    "findBranch": "Find Our Branch"
+    "footerBody": "Come experience the aromas, the warmth, and the heritage — at the branch nearest you.",
+    "findBranch": "Find a Branch"
   },
   "aboutPage": {
     "since": "Our Heritage",
@@ -274,6 +274,7 @@
     "followBody": "Behind-the-scenes roasting, new blends, and life at our branch — follow along on social media."
   },
   "branchesPage": {
+    "phone": "Phone",
     "ourLocation": "Our Location",
     "ourLocations": "Our Locations",
     "findABranch": "Find a Branch",

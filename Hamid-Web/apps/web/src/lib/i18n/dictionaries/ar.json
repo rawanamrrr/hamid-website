@@ -217,9 +217,9 @@
     "itemSingular": "صنف",
     "itemPlural": "أصناف",
     "footerKicker": "لسه بتفكر؟",
-    "footerTitle": "زورنا في فرعنا",
-    "footerBody": "ريحة بن طازة وقعدة دافية مستنياك في فرعنا بالمنصورة.",
-    "findBranch": "موقع الفرع"
+    "footerTitle": "زورنا في فروعنا",
+    "footerBody": "ريحة بن طازة وقعدة دافية مستنياك في أقرب فرع ليك.",
+    "findBranch": "شوف الفروع"
   },
   "aboutPage": {
     "since": "إرثنا",
@@ -274,6 +274,7 @@
     "followBody": "كواليس التحميص والخلطات الجديدة وأخبار الفرع، كلها على صفحاتنا."
   },
   "branchesPage": {
+    "phone": "التليفون",
     "ourLocation": "موقعنا",
     "ourLocations": "فروعنا",
     "findABranch": "اختر أقرب فرع إليك",

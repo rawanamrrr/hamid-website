@@ -3,7 +3,7 @@ import Footer from "@/components/Footer";
 import { getDict, getLocale } from "@/lib/i18n";
 import { getSessionUser } from "@/lib/auth/rbac";
 import { getCartItemCount } from "@/lib/cart/queries";
-import { FALLBACK_BRANCH, getBranches, localizeBranch } from "@/lib/branches/queries";
+import { FALLBACK_BRANCHES, getBranches, localizeBranch } from "@/lib/branches/queries";
 import { withDbTimeout } from "@/lib/db-timeout";
 import { cookies } from "next/headers";
 import { AnalyticsConsent } from "@/components/site/analytics-consent";
@@ -27,7 +27,7 @@ export default async function ShopLayout({
   ]);
   const consent = (await cookies()).get(CONSENT_COOKIE)?.value;
   const gaId = /^G-[A-Z0-9]+$/.test(process.env.GA_MEASUREMENT_ID ?? "") ? process.env.GA_MEASUREMENT_ID! : null;
-  const localizedBranches = (branches.length > 0 ? branches : [FALLBACK_BRANCH]).map((b) => localizeBranch(b, locale));
+  const localizedBranches = (branches.length > 0 ? branches : FALLBACK_BRANCHES).map((b) => localizeBranch(b, locale));
 
   return (
     <>

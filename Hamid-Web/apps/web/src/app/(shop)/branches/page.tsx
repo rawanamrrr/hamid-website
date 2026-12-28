@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { withDbTimeout } from "@/lib/db-timeout";
-import { getBranches, localizeBranch, FALLBACK_BRANCH } from "@/lib/branches/queries";
+import { getBranches, localizeBranch, FALLBACK_BRANCHES } from "@/lib/branches/queries";
 import { getDict, getLocale } from "@/lib/i18n";
 import { buildMetadata } from "@/lib/site";
 import { META } from "@/lib/content/pages";
@@ -16,10 +16,9 @@ export default async function BranchesPage() {
     getLocale(),
     withDbTimeout(getBranches()).catch(() => []),
   ]);
-  const localizedFallback = localizeBranch(FALLBACK_BRANCH, locale);
-  const list = (rows.length > 0 ? rows : [FALLBACK_BRANCH]).map((b) => localizeBranch(b, locale));
+  const list = (rows.length > 0 ? rows : FALLBACK_BRANCHES).map((b) => localizeBranch(b, locale));
   const single = list.length === 1;
-  const primaryMapUrl = list[0]?.mapUrl ?? localizedFallback.mapUrl!;
+  const primaryMapUrl = list[0].mapUrl ?? FALLBACK_BRANCHES[0].mapUrl!;
 
   const highlights = [
     { icon: "local_cafe", title: dict.branchesPage.highlight1Title, desc: dict.branchesPage.highlight1Desc },
@@ -54,7 +53,7 @@ export default async function BranchesPage() {
 
       {/* Branch cards — overlap the hero */}
       <div className="px-5 md:px-16 max-w-[1280px] mx-auto">
-        <div className={`relative -mt-8 z-10 grid gap-4 md:gap-6 ${single ? "" : "md:grid-cols-2"}`}>
+        <div id="branches" className={`relative -mt-8 z-10 grid scroll-mt-24 gap-4 md:gap-6 ${single ? "" : list.length === 2 ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>
           {list.map((b) =>
             single ? (
               <div key={b.id} className="rounded-3xl p-6 md:p-8 luxury-shadow" style={{ background: "#EEE5D4" }}>
@@ -128,6 +127,20 @@ export default async function BranchesPage() {
                       </p>
                     </div>
                   </div>
+
+                  {b.phone && (
+                    <div className="flex items-start gap-4">
+                      <div className="w-11 h-11 rounded-full bg-[#57392D] flex items-center justify-center flex-shrink-0">
+                        <span aria-hidden="true" className="material-symbols-outlined text-white text-xl">call</span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-widest text-[#57392D] mb-1">{dict.branchesPage.phone}</p>
+                        <a href={`tel:${b.phone.replace(/[^\d+]/g, "")}`} dir="ltr" className="inline-block text-base md:text-lg font-bold text-black leading-snug hover:underline">
+                          {b.phone}
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {b.mapUrl && (
@@ -213,13 +226,11 @@ export default async function BranchesPage() {
         </h2>
         <p className="text-[#4A3026] max-w-md mx-auto">{dict.branchesPage.ctaBody}</p>
         <a
-          href={primaryMapUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          {...(single ? { href: primaryMapUrl, target: "_blank", rel: "noopener noreferrer" } : { href: "#branches" })}
           className="inline-flex items-center gap-2 bg-[#57392D] text-white px-10 py-4 rounded-full text-xs font-semibold uppercase tracking-widest hover:bg-[#412B22] transition-colors"
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]">map</span>
-          {dict.branchesPage.findUsOnMap}
+          {single ? dict.branchesPage.findUsOnMap : dict.branchesPage.findABranch}
         </a>
       </section>
     </div>

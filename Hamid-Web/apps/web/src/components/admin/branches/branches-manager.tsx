@@ -16,6 +16,7 @@ export interface BranchItem {
   nameAr: string | null;
   address: string | null;
   addressAr: string | null;
+  phone: string | null;
   hours: string | null;
   mapUrl: string | null;
 }
@@ -41,6 +42,7 @@ function BranchForm({
           nameAr: String(formData.get("nameAr") ?? ""),
           address: String(formData.get("address") ?? ""),
           addressAr: String(formData.get("addressAr") ?? ""),
+          phone: String(formData.get("phone") ?? ""),
           hours: String(formData.get("hours") ?? ""),
           mapUrl: String(formData.get("mapUrl") ?? ""),
         })
@@ -71,9 +73,15 @@ function BranchForm({
           <Input id="addressAr" name="addressAr" dir="rtl" defaultValue={initial?.addressAr ?? ""} placeholder="تقسيم خطاب، المنصورة" />
         </div>
       </div>
-      <div>
-        <Label htmlFor="hours">Hours (optional)</Label>
-        <Input id="hours" name="hours" defaultValue={initial?.hours ?? ""} placeholder="Open Daily" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="phone">Phone (optional)</Label>
+          <Input id="phone" name="phone" type="tel" dir="ltr" defaultValue={initial?.phone ?? ""} placeholder="01012345678" />
+        </div>
+        <div>
+          <Label htmlFor="hours">Hours (optional)</Label>
+          <Input id="hours" name="hours" defaultValue={initial?.hours ?? ""} placeholder="Open Daily" />
+        </div>
       </div>
       <div className="flex gap-2">
         <Button type="submit" loading={pending}>
@@ -144,7 +152,7 @@ export function BranchesManager({ items }: { items: BranchItem[] }) {
                   {b.nameAr && <span dir="rtl" className="ms-2 font-normal text-on-surface-variant">{b.nameAr}</span>}
                 </p>
                 <p className="mt-0.5 text-sm text-on-surface-variant">
-                  {[b.address, b.hours].filter(Boolean).join(" · ") || "No address / hours set"}
+                  {[b.address, b.phone, b.hours].filter(Boolean).join(" · ") || "No address / hours set"}
                 </p>
                 {b.mapUrl && (
                   <a

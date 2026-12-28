@@ -25,8 +25,8 @@ export const META: Record<string, Bi<{ title: string; description: string }>> = 
     ar: { title: "قصتنا منذ 1975", description: "كيف بدأ حميد أفندي بوعد بسيط عام 1975 وأصبح بيت القهوة الأصيلة في المنصورة، بتحميص وطحن كل خلطة بأيدينا." },
   },
   branches: {
-    en: { title: "Branches & Opening Hours", description: "Find Hamid Afandi in Taksem Khattab, Mansoura: address, opening hours and directions." },
-    ar: { title: "الفروع ومواعيد العمل", description: "زور حميد أفندي في تقسيم خطاب بالمنصورة: العنوان ومواعيد العمل والاتجاهات." },
+    en: { title: "Branches & Opening Hours", description: "Hamid Afandi branches in Mansoura, Nabaroh and Kafr El Sheikh: addresses, phone numbers and directions." },
+    ar: { title: "الفروع ومواعيد العمل", description: "فروع حميد أفندي في المنصورة ونبروه وكفر الشيخ: العناوين وأرقام التليفون والاتجاهات." },
   },
   contact: {
     en: { title: "Contact Us", description: "Send Hamid Afandi a question, feedback or a wholesale inquiry. We usually reply within one to two business days." },
