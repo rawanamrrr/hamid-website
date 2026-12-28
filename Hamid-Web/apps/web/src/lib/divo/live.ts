@@ -10,8 +10,8 @@ import { near, normalize, tokens } from "./text";
  * Reading only: nothing here changes anything. Who may see what is decided per answer, by the
  * same permissions as the pages (`needs` in content.ts, and `can` for anything beyond it).
  *
- * Times: the database server keeps its own time zone, so stored timestamps are always compared
- * and shown through UNIX_TIMESTAMP, and days are Cairo days (period.ts).
+ * Times: stored timestamps are always compared and shown through UNIX_TIMESTAMP, so no server's
+ * own time zone matters, and days are Cairo days (period.ts).
  */
 export interface Row { title: string; detail?: string; href?: string }
 export interface Live { text: Text; rows?: Row[]; mood?: string; link?: string; see?: string[] }
@@ -104,22 +104,38 @@ function orderRow(o: Raw, l: "ar" | "en"): Row {
   };
 }
 
+/** «طلبات اكتر من 500», "orders under 300". */
+function amountIn(a: Ask): { where: SQL; ar: string; en: string } {
+  const n = normalize(a.text);
+  const over = n.match(/(?:اكتر من|اكثر من|اعلي من|اكبر من|فوق|over|above|more than) (?:ال )?(\d+)/);
+  const under = n.match(/(?:اقل من|تحت|under|below|less than) (?:ال )?(\d+)/);
+  if (!over && !under) return { where: sql``, ar: "", en: "" };
+  return {
+    where: sql`${over ? sql`and o.grand_total > ${+over[1]}` : sql``} ${under ? sql`and o.grand_total < ${+under[1]}` : sql``}`,
+    ar: `${over ? ` بأكثر من ${money(over[1], "ar")}` : ""}${under ? ` بأقل من ${money(under[1], "ar")}` : ""}`,
+    en: `${over ? ` over ${money(over[1], "en")}` : ""}${under ? ` under ${money(under[1], "en")}` : ""}`,
+  };
+}
+
 const ordersCount: Handler = async (a) => {
   const status = statusIn(a.q);
   const how = a.q.includes("=pickup") ? "pickup" : a.q.includes("=delivery") ? "delivery" : null;
+  const amount = amountIn(a);
   const where = sql`o.deleted_at is null and ${during("o.placed_at", a.period)}
-    ${status ? sql`and o.status = ${status}` : sql``} ${how ? sql`and o.fulfillment_type = ${how}` : sql``}`;
+    ${status ? sql`and o.status = ${status}` : sql``} ${how ? sql`and o.fulfillment_type = ${how}` : sql``} ${amount.where}`;
   const [groups, latest] = await Promise.all([
     rows(sql`select o.status, count(*) c from orders o where ${where} group by o.status`),
     rows(sql`${ORDER} where ${where} order by o.placed_at desc limit 5`),
   ]);
   const n = groups.reduce((s, g) => s + num(g.c), 0);
-  const p = span(a.period);
+  const days = span(a.period);
+  const p = { ar: amount.ar + days.ar, en: amount.en + days.en };
+  const had = a.period && a.period.to * 1000 <= a.now ? t("كان لديك", "You had") : t("لديك", "You have");
   const howAr = how === "pickup" ? " استلام من الفرع" : how ? " توصيل" : "";
   const howEn = how ? ` ${how}` : "";
   const head = status
-    ? t(`${n === 0 ? "لا توجد طلبات" : `لديك ${arOrders(n)}`}${howAr} بحالة «${STATUS[status].ar}»${p.ar}.`, `You have ${n === 0 ? "no" : n}${howEn} ${STATUS[status].en.toLowerCase()} order${n === 1 ? "" : "s"}${p.en}.`)
-    : t(n === 0 ? `لا توجد طلبات${howAr}${p.ar}.` : `لديك ${arOrders(n)}${howAr}${p.ar}.`, `You have ${n === 0 ? "no" : n}${howEn} order${n === 1 ? "" : "s"}${p.en}.`);
+    ? t(`${n === 0 ? "لا توجد طلبات" : `${had.ar} ${arOrders(n)}`}${howAr} بحالة «${STATUS[status].ar}»${p.ar}.`, `${had.en} ${n === 0 ? "no" : n}${howEn} ${STATUS[status].en.toLowerCase()} order${n === 1 ? "" : "s"}${p.en}.`)
+    : t(n === 0 ? `لا توجد طلبات${howAr}${p.ar}.` : `${had.ar} ${arOrders(n)}${howAr}${p.ar}.`, `${had.en} ${n === 0 ? "no" : n}${howEn} order${n === 1 ? "" : "s"}${p.en}.`);
   if (!status && groups.length > 1) {
     head.ar += "\n" + groups.map((g) => `- ${statusText(str(g.status), "ar")}: ${num(g.c)}`).join("\n");
     head.en += "\n" + groups.map((g) => `- ${statusText(str(g.status), "en")}: ${num(g.c)}`).join("\n");
@@ -129,10 +145,12 @@ const ordersCount: Handler = async (a) => {
 
 const ordersLatest: Handler = async (a) => {
   const status = statusIn(a.q);
-  const wanted = a.q.map(Number).find((x) => x > 0 && x <= 20);
-  const list = await rows(sql`${ORDER} where o.deleted_at is null and ${during("o.placed_at", a.period)} ${status ? sql`and o.status = ${status}` : sql``} order by o.placed_at desc limit ${wanted ?? 5}`);
+  const amount = amountIn(a);
+  const wanted = amount.ar ? undefined : a.q.map(Number).find((x) => x > 0 && x <= 20);
+  const list = await rows(sql`${ORDER} where o.deleted_at is null and ${during("o.placed_at", a.period)} ${status ? sql`and o.status = ${status}` : sql``} ${amount.where} order by o.placed_at desc limit ${wanted ?? 5}`);
   const s = status ? t(` بحالة «${STATUS[status].ar}»`, ` ${STATUS[status].en.toLowerCase()}`) : t("", "");
-  const p = span(a.period);
+  const days = span(a.period);
+  const p = { ar: amount.ar + days.ar, en: amount.en + days.en };
   return {
     text: list.length ? t(`أحدث الطلبات${s.ar}${p.ar}:`, `The latest${s.en} orders${p.en}:`) : t(`لا توجد طلبات${s.ar}${p.ar}.`, `There are no${s.en} orders${p.en}.`),
     rows: list.map((o) => orderRow(o, a.lang)),
@@ -281,7 +299,8 @@ export function things(): Promise<Thing[]> {
 
 const bare = (w: string) => (/^(وال|بال|لل|ال)/.test(w) && w.length > 4 ? w.replace(/^(وال|بال|لل|ال)/, "") : w);
 const nameWords = (s: string) => normalize(s.replace(/\(.*?\)/g, " ")).split(" ").map(bare).filter((w) => w.length > 1);
-const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && near(a, b));
+/** The first letter is rarely the slip: "reach" is not a mistyped "peach". */
+const same = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && a[0] === b[0] && near(a, b));
 
 /** The products, items or categories a question names, and the question without the name. */
 export function named(text: string, all: Thing[]): { found: Thing[]; exact: boolean; category?: boolean; rest: string } | null {
@@ -376,7 +395,7 @@ const lowStock: Handler = async (a) => {
   const out = low.filter((x) => x.stock === 0).length;
   return {
     text: low.length
-      ? t(`منتجات قلّ مخزونها عن 10: ${low.length}${out ? (out === low.length ? "، وقد نفدت تمامًا" : `، منها ${out} نفد تمامًا`) : ""}.`, `${enCount(low.length, "product")} with fewer than 10 left${out ? `, ${out} of them sold out` : ""}.`)
+      ? t(`منتجات قلّ مخزونها عن 10: ${low.length}${out ? (out === low.length ? "، وقد نفدت تمامًا" : `، منها ${out} نفد تمامًا`) : ""}.`, `${enCount(low.length, "product")} with fewer than 10 left${out ? (out === low.length ? `, ${out === 1 ? "now" : "all"} sold out` : `, ${out} of them sold out`) : ""}.`)
       : t("مخزون كل المنتجات جيد؛ لا يوجد منتج نشط أقل من 10. وهذا هو المخزون الآن:", "Stock looks good: no active product has fewer than 10 left. Current levels:"),
     rows: (low.length ? low : [...all].sort((x, y) => num(x.stock) - num(y.stock))).slice(0, 12).map((x) => thingRow(x, a.lang)),
     mood: low.length ? "surprised" : "happy",
@@ -490,7 +509,7 @@ const customersCount: Handler = async (a) => {
 const customersTop: Handler = async (a) => {
   const list = await rows(sql`${CUSTOMER} group by c.id, u.id having n > 0 order by spent desc, n desc limit 5`);
   return {
-    text: list.length ? t("العملاء الأكثر شراءً، حسب قيمة طلباتهم المكتملة:", "Your best customers, by the value of their completed orders:") : t("لا يوجد عملاء لديهم طلبات بعد.", "No customer has ordered yet."),
+    text: list.length ? t("العملاء الأكثر شراءً، حسب قيمة طلباتهم المكتملة:", "Your best customers, by the value of their completed orders:") : t("لم يطلب أي عميل مسجل بعد. الطلبات التي تمت بدون حساب لا تُحسب هنا.", "No registered customer has ordered yet. Orders placed without an account are not counted here."),
     rows: list.map((x) => customerRow(x, a.lang)),
     link: "/admin/customers",
   };

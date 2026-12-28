@@ -21,14 +21,14 @@ const UI = {
     name: "ديڤو", role: "مساعدك الذكي", ask: "اسأل ديڤو", placeholder: "اسألني عن أي شيء…", send: "إرسال", close: "إغلاق", clear: "محادثة جديدة",
     hello: "أنا ديڤو، مساعدك الذكي من Digitiva. اسألني بطريقتك عن أي شيء في لوحة التحكم.", ideas: "جرّب أن تسأل", show: "أرني على الشاشة", page: "افتح الصفحة",
     see: "قد يفيدك أيضًا", none: "ليس أيًّا من هذه", missed: "لم تفدني الإجابة", reported: "شكرًا، سجّلت سؤالك ليراجعه المسؤول.",
-    failed: "تعذّر الاتصال. تأكد من الإنترنت وحاول من جديد.", busy: "أسئلة كثيرة دفعة واحدة! انتظر لحظة ثم أعد المحاولة.", out: "انتهت جلستك. سجّل الدخول من جديد لنكمل.", retry: "إعادة المحاولة",
+    failed: "تعذّر الاتصال. تأكد من الإنترنت وحاول من جديد.", broken: "لم أستطع قراءة البيانات الآن. انتظر دقيقة ثم أعد المحاولة.", busy: "أسئلة كثيرة دفعة واحدة! انتظر لحظة ثم أعد المحاولة.", out: "انتهت جلستك. سجّل الدخول من جديد لنكمل.", retry: "إعادة المحاولة",
     status: { greeting: "أهلًا بك!", happy: "جاهز لمساعدتك", thinking: "أفكّر…", unsure: "أيّها تقصد؟", explaining: "إليك الخطوات", confident: "تفضّل الإجابة", working: "هذه هي التفاصيل", wink: "في خدمتك دائمًا", sad: "لم أجدها هذه المرة", surprised: "يحتاج إلى انتباهك", sleepy: "أغفو قليلًا… أيقظني بسؤال", celebrating: "خبر جميل!", error: "حدث خطأ" } satisfies Record<Mood, string>,
   },
   en: {
     name: "Divo", role: "Your smart assistant", ask: "Ask Divo", placeholder: "Ask me anything…", send: "Send", close: "Close", clear: "New chat",
     hello: "I'm Divo, your smart assistant from Digitiva. Ask me anything about the dashboard, in your own words.", ideas: "Try asking about", show: "Show me on screen", page: "Open the page",
     see: "This may help too", none: "None of these", missed: "That didn't help", reported: "Thanks, I've noted your question for the admin to review.",
-    failed: "I couldn't connect. Check the internet and try again.", busy: "That's a lot of questions at once! Wait a moment, then try again.", out: "Your session ended. Sign in again to continue.", retry: "Try again",
+    failed: "I couldn't connect. Check the internet and try again.", broken: "I couldn't read the data just now. Wait a minute, then try again.", busy: "That's a lot of questions at once! Wait a moment, then try again.", out: "Your session ended. Sign in again to continue.", retry: "Try again",
     status: { greeting: "Welcome!", happy: "Ready to help", thinking: "Thinking…", unsure: "Which one do you mean?", explaining: "Here are the steps", confident: "Here's your answer", working: "Here are the details", wink: "Always here for you", sad: "I didn't find it this time", surprised: "This needs your attention", sleepy: "Dozing off… wake me with a question", celebrating: "Good news!", error: "Something went wrong" } satisfies Record<Mood, string>,
   },
 };
@@ -157,7 +157,7 @@ export function DivoWidget({ user, locale }: { user: string; locale: Locale }) {
       const last = snapshot().messages.findLast((m) => m.reply)?.reply?.last ?? null;
       const r = await post(request.do === "ask" ? { do: "ask", lang: locale, question, last } : { do: "tell", lang: locale, key: request.key });
       if (r.ok) reply = (await r.json()) as Reply;
-      else failed = r.status === 401 ? ui.out : r.status === 429 ? ui.busy : ui.failed;
+      else failed = r.status === 401 ? ui.out : r.status === 429 ? ui.busy : ui.broken;
     } catch {}
     await new Promise((ok) => setTimeout(ok, Math.max(0, THINKING_MS - (Date.now() - started))));
     setWaiting(false);

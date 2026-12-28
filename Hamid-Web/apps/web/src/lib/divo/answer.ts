@@ -100,7 +100,7 @@ export async function answer(raw: string, user: Person, site: Lang, last?: { key
     if (!can(a, "orders.view")) return denied(entryOf("p:orders")!, lang);
     const r = await orderCard(a, orderNo);
     if (r) return fromLive(r, lang, user);
-    if (FIND_ORDER.test(asked)) return { kind: "answer", lang, mood: "sad", text: say(lang, `لم أجد طلبًا برقم ${orderNo.toUpperCase()}. راجع الرقم وحاول من جديد.`, `I found no order numbered ${orderNo.toUpperCase()}. Check the number and try again.`), link: "/admin/orders" };
+    if (FIND_ORDER.test(asked) || orderNo.length >= 6) return { kind: "answer", lang, mood: "sad", text: say(lang, `لم أجد طلبًا برقم ${orderNo.toUpperCase()}. راجع الرقم وحاول من جديد.`, `I found no order numbered ${orderNo.toUpperCase()}. Check the number and try again.`), link: "/admin/orders" };
   }
   // A customer, by phone or email.
   const contact = asked.match(/[^\s@]+@[^\s@]+\.[^\s@]+/)?.[0] ?? asked.match(/\+?\d[\d\s-]{7,15}\d/)?.[0].replace(/[\s-]/g, "");
@@ -115,7 +115,10 @@ export async function answer(raw: string, user: Person, site: Lang, last?: { key
     if (again) return again;
   }
   // Only days and nothing else: how did they go?
-  if (period && !q.length) return (await tell(can(a, "dashboard.view") ? "live:summary" : "live:orders-count", a))!;
+  if (period && !q.length) {
+    const m = match(rest, asked);
+    return m[0]?.score >= SURE ? settle(m, a) : (await tell(can(a, "dashboard.view") ? "live:summary" : "live:orders-count", a))!;
+  }
 
   // Something they sell, by name.
   if (can(a, "store.view") || can(a, "menu.view")) {
@@ -142,11 +145,12 @@ export async function answer(raw: string, user: Person, site: Lang, last?: { key
     }
   }
 
-  // Prices and stock are on pages this person cannot open.
-  if (!can(a, "store.view") && !can(a, "menu.view") && intentOf(asked) !== "how" && q.some((w) => ["=price", "=stock", "=item", "=menu", "=product"].includes(w)))
+  const m = match(rest, asked);
+  // Prices and stock are on pages this person cannot open; «التوصيل بكام» and «بعنا بكام» are about something else.
+  const catalogue = !m[0] || m[0].score < SURE || !!m[0].entry.needs?.some((p) => p.startsWith("store.") || p.startsWith("menu."));
+  if (catalogue && !can(a, "store.view") && !can(a, "menu.view") && intentOf(asked) !== "how" && q.some((w) => ["=price", "=stock", "=item", "=menu", "=product"].includes(w)))
     return denied(entryOf(q.includes("=product") || q.includes("=stock") ? "p:store" : "p:menu")!, lang);
 
-  const m = match(rest, asked);
   // A person's name: «طلبات احمد علي»، "customer Sara".
   const names = strange(rest);
   if (names.length && can(a, "customers.view") && (q.includes("=customer") || q.includes("=order") || q.includes("=phone") || q.includes("=user") || !m[0] || m[0].score < SURE)) {
