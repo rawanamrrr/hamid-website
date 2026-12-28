@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CircleUserRound, LogOut, Menu } from "lucide-react";
-import { logoutAction } from "@/lib/auth/actions";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { DivoButton } from "./divo/divo-widget";
 import type { Dictionary, Locale } from "@/lib/i18n";
@@ -43,7 +43,7 @@ export function AdminTopbar({
             <span className="block text-xs text-on-surface-variant">{email}</span>
           </span>
         </Link>
-        <form action={logoutAction}>
+        <LogoutForm>
           <button
             type="submit"
             className="flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container"
@@ -51,7 +51,7 @@ export function AdminTopbar({
           >
             <LogOut size={18} />
           </button>
-        </form>
+        </LogoutForm>
       </div>
     </header>
   );

@@ -64,6 +64,13 @@
       "when": 1798499989616,
       "tag": "0008_branch_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1798500000000,
+      "tag": "0009_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }

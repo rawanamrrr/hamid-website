@@ -7,7 +7,7 @@ import { formatMoney, toCents } from "@hamid/core";
 import { db, users, type OrderStatus } from "@hamid/db";
 import { getSessionUser } from "@/lib/auth/rbac";
 import { getOrCreateCustomer, getCustomerOrders } from "@/lib/account/queries";
-import { logoutAction } from "@/lib/auth/actions";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { getLocale } from "@/lib/i18n";
 import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import { buildMetadata } from "@/lib/site";
@@ -57,7 +57,7 @@ export default async function AccountPage() {
               </p>
             )}
           </div>
-          <form action={logoutAction}>
+          <LogoutForm>
             <button
               type="submit"
               className="flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white transition-colors hover:bg-white hover:text-[#000000]"
@@ -65,7 +65,7 @@ export default async function AccountPage() {
               <LogOut size={14} aria-hidden="true" />
               <span>{ui.logout}</span>
             </button>
-          </form>
+          </LogoutForm>
         </div>
       </div>
 

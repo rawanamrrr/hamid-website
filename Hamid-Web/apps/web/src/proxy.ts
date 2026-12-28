@@ -58,6 +58,14 @@ export async function proxy(request: NextRequest) {
   const effectivePathname = rest ? `/${rest}` : "/";
   const withLocale = (path: string) => `/${locale}${path === "/" ? "" : path}`;
 
+  // Where the home-screen icon opens: the dashboard for staff, the site for
+  // everyone else. One icon then suits both (see app/manifest.ts).
+  if (effectivePathname === "/app") {
+    const permissions = (await auth())?.user?.permissions ?? [];
+    const target = permissions.length > 0 ? getFirstAccessiblePath(permissions) : "/";
+    return NextResponse.redirect(new URL(withLocale(target), request.url));
+  }
+
   if (effectivePathname.startsWith("/admin")) {
     const session = await auth();
     if (!session?.user) {
@@ -108,6 +116,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|api|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|xml|txt|json|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|api|favicon.ico|sw.js|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|xml|txt|json|webmanifest)$).*)",
   ],
 };

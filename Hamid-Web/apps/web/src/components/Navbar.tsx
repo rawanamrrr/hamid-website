@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Menu, ShoppingCart, X } from "lucide-react";
-import { logoutAction } from "@/lib/auth/actions";
+import { LogoutForm } from "@/components/auth/logout-form";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AddedToCartDialog } from "@/components/AddedToCartDialog";
 import { subscribeAddedToCart, type AddedToCartPayload } from "@/lib/cart/added-to-cart-bus";
@@ -285,11 +285,11 @@ export default function Navbar({
                 >
                   {dict.nav.account}
                 </Link>
-                <form action={logoutAction} className="shrink-0">
+                <LogoutForm className="shrink-0">
                   <button type="submit" className="whitespace-nowrap text-xs font-semibold uppercase tracking-widest text-[#000000] hover:text-[#57392D]">
                     {dict.nav.logout}
                   </button>
-                </form>
+                </LogoutForm>
               </div>
             ) : (
               <Link href="/login" className="shrink-0 whitespace-nowrap text-xs font-semibold uppercase tracking-widest text-[#000000] hover:text-[#57392D]">
@@ -353,11 +353,11 @@ export default function Navbar({
                   <Link href="/account" onClick={closeNav} className="py-1.5 text-base font-semibold text-[#000000]">
                     {dict.nav.account}
                   </Link>
-                  <form action={logoutAction}>
+                  <LogoutForm>
                     <button type="submit" className="py-1.5 text-base font-semibold text-[#000000]">
                       {dict.nav.logout}
                     </button>
-                  </form>
+                  </LogoutForm>
                 </div>
               ) : (
                 <Link href="/login" onClick={closeNav} className="py-1.5 text-base font-semibold text-[#000000]">

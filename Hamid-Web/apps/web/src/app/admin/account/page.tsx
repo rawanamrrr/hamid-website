@@ -1,8 +1,12 @@
-import { getSessionUser } from "@/lib/auth/rbac";
+import { getSessionUser, hasPermission } from "@/lib/auth/rbac";
+import { getDict, getLocale } from "@/lib/i18n";
+import { getPushPublicKey } from "@/lib/push/send";
+import { OrderAlertsCard } from "@/components/admin/order-alerts";
 import { ChangePasswordForm } from "@/components/admin/account/change-password-form";
 
 export default async function AdminAccountPage() {
-  const user = await getSessionUser();
+  const [user, locale, dict] = await Promise.all([getSessionUser(), getLocale(), getDict()]);
+  const pushKey = hasPermission(user, "orders.view") ? getPushPublicKey() : null;
 
   return (
     <div>
@@ -11,6 +15,7 @@ export default async function AdminAccountPage() {
         Signed in as {user?.name ?? user?.email}
         {user?.email && user?.name ? ` · ${user.email}` : ""}
       </p>
+      {pushKey && <OrderAlertsCard pushKey={pushKey} owner={user?.email ?? ""} locale={locale} dict={dict.admin.alerts} />}
       <ChangePasswordForm />
     </div>
   );

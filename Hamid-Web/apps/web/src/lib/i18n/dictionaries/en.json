@@ -306,6 +306,35 @@
     "brandName": "Hamid Afandi",
     "myAccount": "My account",
     "logout": "Log out",
+    "alerts": {
+      "title": "New order alerts",
+      "intro": "Get a notification on this device whenever someone places an order, even when the site is closed.",
+      "on": "Alerts are on for this device.",
+      "off": "Alerts are off on this device.",
+      "installFirst": "On iPhone, add the site to your home screen first, using the steps below.",
+      "blocked": "Notifications are blocked for this site. Allow them in your phone or browser settings, then reopen this page.",
+      "unsupported": "This browser can't show notifications. Open the site in Chrome, or in Safari on iPhone.",
+      "turnOn": "Turn on alerts",
+      "turnOff": "Turn off",
+      "test": "Send a test",
+      "testSent": "Test sent. It should appear in a few seconds.",
+      "testFailed": "The test could not be sent. Turn alerts off, then on again.",
+      "failed": "Could not turn on alerts. Please try again.",
+      "logoutNote": "Alerts stop on this device if you log out.",
+      "homeTitle": "Put the site on your home screen",
+      "homeAdd": "Add to home screen",
+      "appleSteps": [
+        "Open the site in Safari and tap Share.",
+        "Tap Add to Home Screen, then Add.",
+        "Open the site from its new icon, log in, and turn on alerts."
+      ],
+      "androidSteps": [
+        "Open the site in Chrome and tap the ⋮ menu.",
+        "Tap Add to home screen, then Install."
+      ],
+      "bannerTitle": "Get a notification on this device for every new order",
+      "close": "Hide this"
+    },
     "groups": {
       "Overview": "Overview",
       "Catalog": "Catalog",

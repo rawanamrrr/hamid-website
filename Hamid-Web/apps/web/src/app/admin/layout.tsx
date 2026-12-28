@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getPushPublicKey } from "@/lib/push/send";
 import { getSessionUser } from "@/lib/auth/rbac";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { getDict, getLocale } from "@/lib/i18n";
@@ -21,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       email={user.email ?? ""}
       locale={locale}
       dict={dict.admin}
+      pushKey={user.permissions.includes("orders.view") ? getPushPublicKey() : null}
     >
       {children}
     </AdminShell>

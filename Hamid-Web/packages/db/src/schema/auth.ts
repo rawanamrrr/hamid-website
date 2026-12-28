@@ -1,15 +1,17 @@
 import {
   bigint,
   boolean,
+  char,
   index,
   json,
   mysqlTable,
   primaryKey,
+  text,
   timestamp,
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
-import { fk, id, softDelete, timestamps, uuid } from "./_helpers";
+import { fk, id, locale, softDelete, timestamps, uuid } from "./_helpers";
 
 export type UserStatus = "active" | "suspended" | "pending";
 
@@ -149,4 +151,27 @@ export const activityLogs = mysqlTable(
     index("activity_logs_entity_idx").on(t.entityType, t.entityId),
     index("activity_logs_actor_idx").on(t.actorUserId),
   ],
+);
+
+/**
+ * Phones and computers that asked to be told about new orders. One row per
+ * browser: the push service gives each its own endpoint, too long for a unique
+ * index, so its SHA-256 stands in for it.
+ */
+export const pushSubscriptions = mysqlTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpointHash: char("endpoint_hash", { length: 64 }).notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: varchar("p256dh", { length: 255 }).notNull(),
+    auth: varchar("auth", { length: 64 }).notNull(),
+    /** The language to write to this device in. */
+    locale: locale(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_unique").on(t.endpointHash)],
 );

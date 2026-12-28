@@ -52,6 +52,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     ...buildMetadata({ locale, path: "", title: `${name} | ${META.home[locale].title}`, description: META.home[locale].description }),
     metadataBase: new URL(siteUrl()),
+    // The name under the icon on an iPhone's home screen.
+    appleWebApp: { capable: true, title: name, statusBarStyle: "default" },
   };
 }
 

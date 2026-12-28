@@ -43,6 +43,7 @@ import { sendEmail } from "@/lib/email/mailer";
 import { getGovernorateFees, getInstapayDetails, getNotificationEmail, isGuestCheckoutEnabled } from "@/lib/settings/queries";
 import { formatMoney } from "@hamid/core";
 import { getLocale } from "@/lib/i18n";
+import { notifyNewOrder } from "@/lib/push/send";
 
 /** Stock ran out between loading the page and placing the order; the message is safe to show. */
 class OutOfStockError extends Error {}
@@ -278,8 +279,9 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
   // ── Create order ──────────────────────────────────────────────────────
   const orderNumber = generateOrderNumber();
 
+  let orderId: number;
   try {
-  await db.transaction(async (tx) => {
+  orderId = await db.transaction(async (tx) => {
     const [orderRow] = await tx
       .insert(orders)
       .values({
@@ -385,6 +387,16 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
 
   const recipientEmail = session?.user?.email ?? data.guestContact?.email;
   const recipientName = session?.user?.name ?? data.guestContact?.name ?? "there";
+
+  after(() =>
+    notifyNewOrder({
+      id: orderId,
+      number: orderNumber,
+      totalCents: toCents(totals.grandTotal),
+      fulfillmentType: data.fulfillmentType,
+      customerName: data.guestContact?.name ?? session?.user?.name,
+    }),
+  );
 
   // Emails go out after the response, so a slow mail server never holds up the customer.
   after(async () => {

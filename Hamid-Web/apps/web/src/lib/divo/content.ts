@@ -204,10 +204,10 @@ const PAGES: Entry[] = [
     title: t("حسابي", "My Account"),
     ask: "صفحة حسابي | my account page | my profile | بروفايلي | الملف الشخصي | where is my account | فين حسابي",
     text: t(
-      "صفحتك الشخصية، ومنها تغيّر كلمة مرورك. تفتحها من القائمة الجانبية أو بالضغط على اسمك أعلى الصفحة.",
-      "Your own page, where you change your password. Open it from the side menu, or press your name at the top.",
+      "صفحتك الشخصية، ومنها تغيّر كلمة مرورك وتفعّل إشعارات الطلبات على جهازك. تفتحها من القائمة الجانبية أو بالضغط على اسمك أعلى الصفحة.",
+      "Your own page, where you change your password and turn on order alerts for your device. Open it from the side menu, or press your name at the top.",
     ),
-    see: ["l:change-password", "live:me"],
+    see: ["l:change-password", "l:order-alerts", "live:me"],
   },
 ];
 
@@ -714,9 +714,22 @@ const LESSONS: Entry[] = [
     see: ["live:payment-methods", "l:review-payment"],
   },
   {
+    key: "l:order-alerts", kind: "lesson", page: "/admin/account", needs: ["orders.view"], popular: 60,
+    title: t("إشعار على الهاتف مع كل طلب جديد", "Phone notification for every new order"),
+    ask: "ازاي يجيلي اشعار على الموبايل لما حد يطلب | اشعارات الموبايل | ازاي اعمل الموقع ابلكيشن على الموبايل | install on home screen | get a notification on my phone for new orders | get notified of new orders | ازاي اعرف ان فيه طلب جديد | تفعيل الاشعارات | turn on notifications | enable order alerts | شغل الاشعارات | عايز اشعارات الاوردرات على التليفون | push notifications | ازاي احط الموقع على الهوم سكرين | add the site to my home screen | install the app | تنزيل الموقع كتطبيق | هل فيه ابلكيشن | is there a mobile app | اضافة الموقع للشاشة الرئيسية | ايقاف الاشعارات | turn off notifications | stop order alerts on my phone | عايز الموبايل يرن لما ييجي اوردر | كيف أفعّل إشعارات الطلبات على هاتفي",
+    text: t(
+      "يصلك إشعار على هاتفك أو جهازك مع كل طلب جديد، حتى والموقع مغلق. كل جهاز يُفعَّل وحده، ويتوقف إذا سجّلت الخروج منه.\nعلى الآيفون أضف الموقع إلى الشاشة الرئيسية أولًا: من Safari اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»، وافتحه من أيقونته.",
+      "Your phone or computer gets a notification for every new order, even when the site is closed. Turn it on separately on each device; it stops if you log out there.\nOn iPhone, add the site to your home screen first: in Safari tap Share, then Add to Home Screen, and open it from its icon.",
+    ),
+    steps: [
+      fill("/admin/account", "#order-alerts", "من هنا تفعّل الإشعارات على هذا الجهاز، وترسل إشعارًا تجريبيًا، وتوقفها.", "Turn alerts on for this device here, send a test, or turn them off."),
+    ],
+    see: ["x:no-push", "l:notification-email"],
+  },
+  {
     key: "l:notification-email", kind: "lesson", page: "/admin/settings", needs: ["settings.manage"], popular: 35,
     title: t("تغيير بريد إشعارات الطلبات", "Change where order alerts go"),
-    ask: "the email that receives orders | ايميل الاشعارات | notification email | where do new order alerts go | رسايل الطلبات بتوصل فين | change alert email | get notified of new orders | ازاي اعرف ان فيه طلب جديد | who receives contact messages | رسايل اتصل بنا بتروح فين | ازاي اغير الايميل اللي بييجي عليه الطلبات | change email for order notifications | عايز الاشعارات تروح لايميل تاني | who receives new order emails | عايزة ايميل الطلبات يروح لجوزي | send order alerts to another email address | كيف أغير بريد الإشعارات؟ | change the admin alert email | ازاي اغير ايميل الاشعارات | change notifications email",
+    ask: "the email that receives orders | ايميل الاشعارات | notification email | where do new order alerts go | رسايل الطلبات بتوصل فين | change alert email | who receives contact messages | رسايل اتصل بنا بتروح فين | ازاي اغير الايميل اللي بييجي عليه الطلبات | change email for order notifications | عايز الاشعارات تروح لايميل تاني | who receives new order emails | عايزة ايميل الطلبات يروح لجوزي | send order alerts to another email address | كيف أغير بريد الإشعارات؟ | change the admin alert email | ازاي اغير ايميل الاشعارات | change notifications email",
     text: t("هذا البريد يستقبل تنبيه كل طلب جديد ورسائل «تواصل معنا».", "This address receives an alert for every new order, and messages from the contact form."),
     steps: [
       fill("/admin/settings", "#notificationEmail", "اكتب البريد الذي يستقبل التنبيهات.", "Type the address that should receive alerts."),
@@ -956,11 +969,21 @@ const FIXES: Entry[] = [
     see: ["live:me", "f:roles"],
   },
   {
+    key: "x:no-push", kind: "fix", page: "/admin/account", needs: ["orders.view"], popular: 30,
+    title: t("إشعارات الهاتف لا تصل", "Phone notifications aren't arriving"),
+    ask: "الاشعارات مش بتوصل | notifications not coming | الاشعارات مش بتيجي | no notification for new orders | order notifications not arriving | لا تصلني إشعارات الطلبات | notifications not working on my phone | مش بيجيلي اشعار على الموبايل | الاشعارات محظورة | notifications are blocked | الموبايل مش بينبهني بالطلبات | push notification not showing | اشعارات الاوردرات وقفت",
+    text: t(
+      "- افتح «حسابي» من نفس الجهاز، وتأكد أن الإشعارات مفعّلة، ثم اضغط «إرسال إشعار تجريبي».\n- إن ظهر أنها محظورة، فاسمح بها من إعدادات الهاتف أو المتصفح.\n- على الآيفون يجب فتح الموقع من أيقونته على الشاشة الرئيسية، لا من المتصفح.\n- تأكد أن وضع «عدم الإزعاج» أو توفير البطارية لا يمنعها.\n- إذا سجّلت الخروج فعليك تفعيلها من جديد.",
+      "- Open My Account on that device, check that alerts are on, then press Send a test.\n- If it says they are blocked, allow them in the phone or browser settings.\n- On iPhone, open the site from its home screen icon, not from the browser.\n- Check that Do Not Disturb or battery saving isn't holding them back.\n- If you logged out, turn them on again.",
+    ),
+    see: ["l:order-alerts", "x:no-emails"],
+  },
+  {
     key: "x:no-emails", kind: "fix", page: "/admin/settings", needs: ["settings.manage"], popular: 20,
-    title: t("إشعارات الطلبات لا تصل", "Order alert emails aren't arriving"),
-    ask: "مش بيوصلني ايميل بالطلبات | not receiving order emails | no notification for new orders | الاشعارات مش بتوصل | emails not sent | customer didn't get confirmation email | not getting order emails | الاشعارات مش بتيجي | order notifications not arriving | بييجي طلبات ومش بييجي ايميل | i stopped receiving emails about new orders | لا تصلني إشعارات الطلبات | no email when someone orders | ليه مش بيجيلي ايميلات | order emails are not coming | مفيش ايميلات بتوصلني عن الطلبات | i dont get emails for orders",
+    title: t("رسائل الطلبات لا تصل إلى البريد", "Order alert emails aren't arriving"),
+    ask: "مش بيوصلني ايميل بالطلبات | not receiving order emails | emails not sent | customer didn't get confirmation email | not getting order emails | بييجي طلبات ومش بييجي ايميل | i stopped receiving emails about new orders | no email when someone orders | ليه مش بيجيلي ايميلات | order emails are not coming | مفيش ايميلات بتوصلني عن الطلبات | i dont get emails for orders",
     text: t("- راجع «Notification email» في الإعدادات.\n- ابحث في مجلد الرسائل غير المرغوبة.\n- إن لم تصل أي رسالة إطلاقًا فخدمة البريد على الخادم تحتاج إلى ضبط؛ تواصل مع Digitiva.\nوالطلبات نفسها تظهر دائمًا في صفحة «الطلبات».", "- Check Notification email in Settings.\n- Look in the spam folder.\n- If no message arrives at all, the server's email service needs setting up; contact Digitiva.\nThe orders themselves always appear on the Orders page."),
-    see: ["l:notification-email", "p:orders"],
+    see: ["l:notification-email", "x:no-push", "l:order-alerts"],
   },
   {
     key: "x:staff-login", kind: "fix", needs: ["users.view"], popular: 20,
