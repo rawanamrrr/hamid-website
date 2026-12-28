@@ -5,7 +5,7 @@ import * as schema from "./schema";
 
 declare global {
   // eslint-disable-next-line no-var
-  var __hamidDbPoolV3: mysql.Pool | undefined;
+  var __hamidDbPoolV4: mysql.Pool | undefined;
 }
 
 // mysql2 pools don't open a socket until the first query, so it's safe to
@@ -39,7 +39,7 @@ function createPool() {
   // aggressively so they don't sit around and get killed server-side, and
   // queueLimit:0 (unbounded) lets excess queries queue for a free connection
   // rather than being rejected outright.
-  return mysql.createPool({
+  const pool = mysql.createPool({
     uri: url ?? "mysql://placeholder:placeholder@localhost:3306/placeholder",
     connectionLimit: 5,
     maxIdle: 1,
@@ -50,14 +50,24 @@ function createPool() {
     queueLimit: 0,
     dateStrings: false,
   });
+  // The host's MySQL runs on US Pacific time, while Drizzle reads and writes
+  // every timestamp as UTC: dates stamped by the database itself (orders,
+  // activity, sign-ups) came back 7-8 hours early. This is queued on each new
+  // connection before anything else can use it.
+  pool.on("connection", (connection) => {
+    (connection as unknown as { query: (sql: string, done: (err: Error | null) => void) => void }).query("SET time_zone = '+00:00'", (err) => {
+      if (err) console.error("Could not set the database time zone:", err.message);
+    });
+  });
+  return pool;
 }
 
 // Reuse the pool across Next.js hot-reloads in dev. (Key is versioned so a
 // config change here takes effect on hot-reload instead of reusing a pool
 // built with stale options.)
-const pool = globalThis.__hamidDbPoolV3 ?? createPool();
+const pool = globalThis.__hamidDbPoolV4 ?? createPool();
 if (process.env.NODE_ENV !== "production") {
-  globalThis.__hamidDbPoolV3 = pool;
+  globalThis.__hamidDbPoolV4 = pool;
 }
 
 export const db = drizzle(pool, { schema, mode: "default" });

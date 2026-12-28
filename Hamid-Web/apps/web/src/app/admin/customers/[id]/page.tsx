@@ -5,6 +5,7 @@ import { db, customers, users, addresses, orders } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, Thead, Th, Tr, Td, EmptyRow } from "@/components/admin/table";
+import { shopDate } from "@/lib/dates";
 
 export default async function AdminCustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -72,7 +73,7 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
                       {o.orderNumber}
                     </Link>
                   </Td>
-                  <Td className="text-on-surface-variant">{new Date(o.createdAt).toLocaleDateString()}</Td>
+                  <Td className="text-on-surface-variant">{shopDate(o.createdAt)}</Td>
                   <Td>{formatMoney(toCents(o.grandTotal))}</Td>
                   <Td className="capitalize text-on-surface-variant">{o.status.replace(/_/g, " ")}</Td>
                 </Tr>

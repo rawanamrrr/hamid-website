@@ -11,13 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, FormError } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
-
-function toDatetimeLocal(d?: Date | string | null): string {
-  if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
+import { toShopInput, typedAsShopTime } from "@/lib/dates";
 
 export function DiscountForm({
   discountId,
@@ -67,8 +61,9 @@ export function DiscountForm({
   // a code at checkout.
   const [isAutomatic, setIsAutomatic] = useState(!defaultValues?.code);
 
-  async function onSubmit(values: DiscountInput) {
+  async function onSubmit(typed: DiscountInput) {
     setServerError(null);
+    const values = { ...typed, startsAt: typedAsShopTime(typed.startsAt), endsAt: typedAsShopTime(typed.endsAt) };
     const result = discountId ? await updateDiscountAction(discountId, values) : await createDiscountAction(values);
     if ("error" in result) {
       setServerError(result.error);
@@ -225,7 +220,7 @@ export function DiscountForm({
               <Input
                 id="startsAt"
                 type="datetime-local"
-                defaultValue={toDatetimeLocal(defaultValues?.startsAt ?? new Date())}
+                defaultValue={toShopInput(defaultValues?.startsAt ?? new Date())}
                 {...register("startsAt")}
               />
             </div>
@@ -234,7 +229,7 @@ export function DiscountForm({
               <Input
                 id="endsAt"
                 type="datetime-local"
-                defaultValue={toDatetimeLocal(defaultValues?.endsAt ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))}
+                defaultValue={toShopInput(defaultValues?.endsAt ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))}
                 {...register("endsAt")}
               />
               {errors.endsAt && <p className="mt-1 text-xs text-error">{errors.endsAt.message}</p>}

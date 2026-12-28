@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Table, Thead, Th, Tr, Td, EmptyRow } from "@/components/admin/table";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deleteDiscountAction } from "@/lib/discounts/actions";
+import { shopDate } from "@/lib/dates";
 
 export default async function AdminDiscountsPage() {
   const rows = await db.select().from(discounts).orderBy(desc(discounts.createdAt));
@@ -51,7 +52,7 @@ export default async function AdminDiscountsPage() {
                   <Td>{d.type === "percent" ? `${d.value}%` : formatMoney(toCents(d.value))}</Td>
                   <Td className="text-on-surface-variant capitalize">{d.scope}</Td>
                   <Td className="text-on-surface-variant text-xs">
-                    {new Date(d.startsAt).toLocaleDateString()} – {new Date(d.endsAt).toLocaleDateString()}
+                    {shopDate(d.startsAt)} – {shopDate(d.endsAt)}
                   </Td>
                   <Td>
                     <span

@@ -15,6 +15,7 @@ import {
 import { formatMoney, toCents } from "@hamid/core";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusUpdater } from "@/components/admin/orders/status-updater";
+import { shopDateTime } from "@/lib/dates";
 
 export default async function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -62,7 +63,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold text-on-surface">Order {order.orderNumber}</h1>
-          <p className="text-sm text-on-surface-variant">Placed {new Date(order.placedAt).toLocaleString()}</p>
+          <p className="text-sm text-on-surface-variant">Placed {shopDateTime(order.placedAt)}</p>
         </div>
         <StatusUpdater orderId={order.id} currentStatus={order.status} />
       </div>
@@ -152,7 +153,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                 {history.map((h) => (
                   <div key={h.id} className="text-xs text-on-surface-variant">
                     <span className="font-semibold capitalize text-on-surface">{h.status.replace(/_/g, " ")}</span> —{" "}
-                    {new Date(h.createdAt).toLocaleString()}
+                    {shopDateTime(h.createdAt)}
                   </div>
                 ))}
               </div>

@@ -4,6 +4,7 @@ import { db, orders, type OrderStatus } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
 import { Table, Thead, Th, Tr, Td, EmptyRow } from "@/components/admin/table";
 import { Pagination, PAGE_SIZE } from "@/components/admin/pagination";
+import { shopDateTime } from "@/lib/dates";
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   pending: "Pending",
@@ -71,7 +72,7 @@ export default async function AdminOrdersPage({
           {rows.map((o) => (
             <Tr key={o.id}>
               <Td className="font-mono font-medium">{o.orderNumber}</Td>
-              <Td className="text-on-surface-variant">{new Date(o.placedAt).toLocaleString()}</Td>
+              <Td className="text-on-surface-variant">{shopDateTime(o.placedAt)}</Td>
               <Td className="text-on-surface-variant capitalize">{o.fulfillmentType}</Td>
               <Td>{formatMoney(toCents(o.grandTotal))}</Td>
               <Td>

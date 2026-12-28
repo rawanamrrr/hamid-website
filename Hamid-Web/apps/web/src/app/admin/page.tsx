@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { RevenueBarChart, OrderStatusDonut } from "@/components/admin/dashboard-charts";
 import type { OrderStatus } from "@hamid/db";
+import { shopDate, shopDayStart } from "@/lib/dates";
 
 // ─── Data queries ──────────────────────────────────────────────────────────
 
@@ -38,17 +39,14 @@ async function getLast7DaysRevenue() {
   const days: { day: string; revenue: number }[] = [];
   const now = new Date();
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    d.setHours(0, 0, 0, 0);
-    const next = new Date(d);
-    next.setDate(next.getDate() + 1);
+    const d = shopDayStart(now, i);
+    const next = shopDayStart(now, i - 1);
     const [row] = await db
       .select({ total: sum(orders.grandTotal) })
       .from(orders)
       .where(and(eq(orders.status, "completed"), gte(orders.placedAt, d), lt(orders.placedAt, next)));
     days.push({
-      day: d.toLocaleDateString("en-US", { weekday: "short" }),
+      day: shopDate(d, "en-US", { weekday: "short" }),
       revenue: toCents(row?.total ?? "0"),
     });
   }
@@ -239,7 +237,7 @@ export default async function AdminOverviewPage() {
                   <div className="min-w-0">
                     <p className="font-mono text-sm font-medium text-on-surface truncate">{o.orderNumber}</p>
                     <p className="text-xs text-on-surface-variant">
-                      {new Date(o.placedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {shopDate(o.placedAt, "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                     </p>
                   </div>
                 </div>

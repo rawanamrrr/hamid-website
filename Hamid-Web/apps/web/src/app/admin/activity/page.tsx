@@ -2,6 +2,7 @@ import { desc, eq, count } from "drizzle-orm";
 import { db, activityLogs, users } from "@hamid/db";
 import { Table, Thead, Th, Tr, Td, EmptyRow } from "@/components/admin/table";
 import { Pagination, PAGE_SIZE } from "@/components/admin/pagination";
+import { shopDateTime } from "@/lib/dates";
 
 export default async function AdminActivityPage({
   searchParams,
@@ -51,7 +52,7 @@ export default async function AdminActivityPage({
           <tbody>
             {rows.map((r) => (
               <Tr key={r.id}>
-                <Td className="text-on-surface-variant">{new Date(r.createdAt).toLocaleString()}</Td>
+                <Td className="text-on-surface-variant">{shopDateTime(r.createdAt)}</Td>
                 <Td>{r.actorName ?? "System"}</Td>
                 <Td className="font-medium">{r.action}</Td>
                 <Td className="text-on-surface-variant">

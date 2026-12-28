@@ -13,6 +13,7 @@ import { VerifyEmailBanner } from "@/components/auth/verify-email-banner";
 import { buildMetadata } from "@/lib/site";
 import { UI } from "@/lib/i18n/ui";
 import { META } from "@/lib/content/pages";
+import { shopDate } from "@/lib/dates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -140,7 +141,7 @@ export default async function AccountPage() {
                   >
                     <div className="min-w-0">
                       <p className="truncate font-mono text-sm font-semibold text-[#000000]">{o.orderNumber}</p>
-                      <p className="text-xs text-[#6F5D4E]">{new Date(o.placedAt).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</p>
+                      <p className="text-xs text-[#6F5D4E]">{shopDate(o.placedAt, locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</p>
                     </div>
                     <div className="shrink-0 text-end">
                       <p className="text-sm font-bold text-[#000000]">{formatMoney(toCents(o.grandTotal), o.currency, locale)}</p>

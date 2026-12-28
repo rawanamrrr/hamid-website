@@ -4,6 +4,7 @@ import { db, customers, users, orders } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
 import { Table, Thead, Th, Tr, Td, EmptyRow } from "@/components/admin/table";
 import { Pagination, PAGE_SIZE } from "@/components/admin/pagination";
+import { shopDate } from "@/lib/dates";
 
 export default async function AdminCustomersPage({
   searchParams,
@@ -61,7 +62,7 @@ export default async function AdminCustomersPage({
                 <Td className="text-on-surface-variant">{c.phone ?? "—"}</Td>
                 <Td>{c.orderCount}</Td>
                 <Td>{formatMoney(toCents(c.totalSpent ?? "0"))}</Td>
-                <Td className="text-on-surface-variant">{new Date(c.createdAt).toLocaleDateString()}</Td>
+                <Td className="text-on-surface-variant">{shopDate(c.createdAt)}</Td>
                 <Td className="text-end">
                   <Link href={`/admin/customers/${c.id}`} className="text-sm font-semibold text-primary hover:underline">
                     View

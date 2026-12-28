@@ -9,6 +9,7 @@ import { getLocale } from "@/lib/i18n";
 import { buildMetadata } from "@/lib/site";
 import { UI } from "@/lib/i18n/ui";
 import { META } from "@/lib/content/pages";
+import { shopDate } from "@/lib/dates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -47,7 +48,7 @@ export default async function AccountOrdersPage() {
             >
               <div>
                 <p className="font-mono text-sm font-semibold text-on-surface">{o.orderNumber}</p>
-                <p className="text-xs text-on-surface-variant">{new Date(o.placedAt).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</p>
+                <p className="text-xs text-on-surface-variant">{shopDate(o.placedAt, locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</p>
               </div>
               <div className="text-end">
                 <p className="font-semibold text-on-surface">{formatMoney(toCents(o.grandTotal), o.currency, locale)}</p>
