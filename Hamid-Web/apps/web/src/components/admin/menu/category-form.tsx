@@ -57,7 +57,6 @@ export function MenuCategoryForm({
     }
     toast(categoryId ? "Category updated." : "Category created.");
     router.push("/admin/menu");
-    router.refresh();
   }
 
   return (

@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, getTableColumns } from "drizzle-orm";
 import { db, addresses, customers } from "@hamid/db";
 
 export interface SavedAddressView {
@@ -20,13 +20,11 @@ export interface SavedAddressView {
 
 /** A logged-in customer's saved addresses, most-recently-default first, for the checkout picker. */
 export async function getCustomerAddresses(userId: number): Promise<SavedAddressView[]> {
-  const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.userId, userId)).limit(1);
-  if (!customer) return [];
-
   const rows = await db
-    .select()
+    .select(getTableColumns(addresses))
     .from(addresses)
-    .where(eq(addresses.customerId, customer.id))
+    .innerJoin(customers, eq(customers.id, addresses.customerId))
+    .where(eq(customers.userId, userId))
     .orderBy(desc(addresses.isDefault), desc(addresses.id));
 
   return rows.map((r) => ({

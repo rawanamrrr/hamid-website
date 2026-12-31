@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { MediaPicker, type PickedMedia } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
@@ -18,7 +17,6 @@ export interface InstagramPhotoItem {
 }
 
 function PhotoEditor({ item }: { item: InstagramPhotoItem }) {
-  const router = useRouter();
   const { current } = item;
   const [image, setImage] = useState<PickedMedia | null>({ id: current.mediaId, url: current.imageUrl });
   const [linkUrl, setLinkUrl] = useState(current.linkUrl);
@@ -42,7 +40,6 @@ function PhotoEditor({ item }: { item: InstagramPhotoItem }) {
         toast(res.error, "error");
       } else {
         toast(`${item.label} updated.`);
-        router.refresh();
       }
     });
   }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { SimplePageHero } from "@/components/SimplePageHero";
 import { ContactForm } from "@/components/contact/contact-form";
 import { SocialIconLinks } from "@/components/social-links";

@@ -16,10 +16,8 @@ export default async function EditDiscountPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const discountId = Number(id);
 
-  const [discount] = await db.select().from(discounts).where(eq(discounts.id, discountId)).limit(1);
-  if (!discount) notFound();
-
-  const [products, categories, linkedProducts, linkedCategories] = await Promise.all([
+  const [[discount], products, categories, linkedProducts, linkedCategories] = await Promise.all([
+    db.select().from(discounts).where(eq(discounts.id, discountId)).limit(1),
     db
       .select({ id: storeProducts.id, name: storeProductTranslations.name })
       .from(storeProducts)
@@ -34,6 +32,7 @@ export default async function EditDiscountPage({ params }: { params: Promise<{ i
     db.select({ id: discountProducts.storeProductId }).from(discountProducts).where(eq(discountProducts.discountId, discountId)),
     db.select({ id: discountCategories.storeCategoryId }).from(discountCategories).where(eq(discountCategories.discountId, discountId)),
   ]);
+  if (!discount) notFound();
 
   return (
     <div>

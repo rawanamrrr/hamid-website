@@ -18,9 +18,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CheckoutPage() {
   const locale = await getLocale();
-  const [cart, user, methods, dict, governorateFees, instapayDetails, guestCheckoutEnabled] = await Promise.all([
+  const user = await getSessionUser();
+  const [cart, [account], savedAddresses, methods, dict, governorateFees, instapayDetails, guestCheckoutEnabled] = await Promise.all([
     getCart(locale),
-    getSessionUser(),
+    // SessionUser doesn't carry phone — pull it (plus a name/email fallback)
+    // straight from the account so the Pickup contact card can be prefilled
+    // even when logged in, without forcing a re-type.
+    user
+      ? db.select({ fullName: users.fullName, phone: users.phone, email: users.email }).from(users).where(eq(users.id, Number(user.id))).limit(1)
+      : [],
+    user ? getCustomerAddresses(Number(user.id)) : [],
     db.select().from(paymentMethods).where(eq(paymentMethods.isActive, true)).orderBy(asc(paymentMethods.sortOrder)),
     getDict(),
     getGovernorateFees(),
@@ -31,16 +38,7 @@ export default async function CheckoutPage() {
   if (cart.lines.length === 0) redirect("/cart");
   if (!user && !guestCheckoutEnabled) redirect("/login?callbackUrl=/checkout");
 
-  // SessionUser doesn't carry phone — pull it (plus a name/email fallback)
-  // straight from the account so the Pickup contact card can be prefilled
-  // even when logged in, without forcing a re-type.
-  let accountContact: { name: string; phone: string; email: string } | null = null;
-  let savedAddresses: Awaited<ReturnType<typeof getCustomerAddresses>> = [];
-  if (user) {
-    const [row] = await db.select({ fullName: users.fullName, phone: users.phone, email: users.email }).from(users).where(eq(users.id, Number(user.id))).limit(1);
-    if (row) accountContact = { name: row.fullName, phone: row.phone ?? "", email: row.email };
-    savedAddresses = await getCustomerAddresses(Number(user.id));
-  }
+  const accountContact = account ? { name: account.fullName, phone: account.phone ?? "", email: account.email } : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-5 md:px-10 md:py-14">

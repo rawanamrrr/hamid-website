@@ -53,7 +53,6 @@ export function StoreCategoryForm({
     }
     toast(categoryId ? "Category updated." : "Category created.");
     router.push("/admin/store");
-    router.refresh();
   }
 
   return (

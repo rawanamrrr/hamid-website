@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import type { ActionResult } from "@/lib/auth/rbac";
 import { toast } from "@/components/ui/toast";
@@ -15,7 +14,6 @@ export function DeleteButton({
   confirmText?: string;
   successMessage?: string;
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +32,6 @@ export function DeleteButton({
               toast(res.error, "error");
             } else {
               toast(successMessage);
-              router.refresh();
             }
           });
         }}

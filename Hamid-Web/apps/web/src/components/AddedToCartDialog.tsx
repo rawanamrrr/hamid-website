@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CheckCircle2, ShoppingCart, X } from "lucide-react";
 
 export function AddedToCartDialog({

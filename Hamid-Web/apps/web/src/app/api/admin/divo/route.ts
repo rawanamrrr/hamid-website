@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { SUPPORTED_LOCALES } from "@hamid/core";
-import { logActivity } from "@/lib/activity/log";
+import { logActivityNow } from "@/lib/activity/log";
 import { getSessionUser } from "@/lib/auth/rbac";
 import { withDbTimeout } from "@/lib/db-timeout";
 import { answer, plainAsk, suggest, tell, type Person } from "@/lib/divo/answer";
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   try {
     if (ask.do === "suggest") return Response.json({ choices: suggest(ask.path, ask.lang, user) });
     if (ask.do === "report") {
-      await withDbTimeout(logActivity({ actorUserId: user.id, action: "divo.unanswered", entityType: "assistant", changes: { question: ask.question } }));
+      await withDbTimeout(logActivityNow({ actorUserId: user.id, action: "divo.unanswered", entityType: "assistant", changes: { question: ask.question } }));
       return Response.json({ ok: true });
     }
     const reply = await withDbTimeout(ask.do === "ask" ? answer(ask.question, user, ask.lang, ask.last) : plainAsk(ask.lang, user).then((a) => tell(ask.key, a)));

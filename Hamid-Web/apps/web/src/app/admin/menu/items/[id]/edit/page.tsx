@@ -7,10 +7,13 @@ export default async function EditMenuItemPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const itemId = Number(id);
 
-  const [item] = await db.select().from(menuItems).where(eq(menuItems.id, itemId)).limit(1);
-  if (!item || item.deletedAt) notFound();
-
-  const [translations, categories, sizes] = await Promise.all([
+  const [[found], translations, categories, sizes] = await Promise.all([
+    db
+      .select({ item: menuItems, image: { id: media.id, url: media.url } })
+      .from(menuItems)
+      .leftJoin(media, eq(media.id, menuItems.imageMediaId))
+      .where(eq(menuItems.id, itemId))
+      .limit(1),
     db.select().from(menuItemTranslations).where(eq(menuItemTranslations.itemId, itemId)),
     db
       .select({ id: menuCategories.id, name: menuCategoryTranslations.name })
@@ -19,15 +22,11 @@ export default async function EditMenuItemPage({ params }: { params: Promise<{ i
       .orderBy(asc(menuCategories.sortOrder)),
     db.select().from(menuItemSizes).where(eq(menuItemSizes.itemId, itemId)).orderBy(asc(menuItemSizes.sortOrder)),
   ]);
+  if (!found || found.item.deletedAt) notFound();
+  const { item, image } = found;
 
   const en = translations.find((t) => t.locale === "en");
   const ar = translations.find((t) => t.locale === "ar");
-
-  let image: { id: number; url: string } | null = null;
-  if (item.imageMediaId) {
-    const [row] = await db.select({ id: media.id, url: media.url }).from(media).where(eq(media.id, item.imageMediaId)).limit(1);
-    if (row) image = row;
-  }
 
   return (
     <div>

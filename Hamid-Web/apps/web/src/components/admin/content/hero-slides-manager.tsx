@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import NextImage from "next/image";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { MediaPicker, type PickedMedia } from "@/components/admin/media-picker";
@@ -29,7 +28,6 @@ interface HeroSlideItem {
 const HERO_PLACEMENT = "home_hero";
 
 export function HeroSlidesManager({ items, products }: { items: HeroSlideItem[]; products?: LinkPickerProduct[] }) {
-  const router = useRouter();
   const [image, setImage] = useState<PickedMedia | null>(null);
   const [mobileImage, setMobileImage] = useState<PickedMedia | null>(null);
   const [titleEn, setTitleEn] = useState("");
@@ -92,7 +90,6 @@ export function HeroSlidesManager({ items, products }: { items: HeroSlideItem[];
         setLink2Url("");
         setImageIsClickable(false);
         setImageLinkUrl("");
-        router.refresh();
       }
     });
   }
@@ -104,21 +101,18 @@ export function HeroSlidesManager({ items, products }: { items: HeroSlideItem[];
     [ids[index], ids[target]] = [ids[target], ids[index]];
     startTransition(async () => {
       await reorderBannersAction(ids);
-      router.refresh();
     });
   }
 
   function toggleActive(id: number, isActive: boolean) {
     startTransition(async () => {
       await toggleBannerActiveAction(id, isActive);
-      router.refresh();
     });
   }
 
   function remove(id: number) {
     startTransition(async () => {
       await deleteBannerAction(id);
-      router.refresh();
     });
   }
 

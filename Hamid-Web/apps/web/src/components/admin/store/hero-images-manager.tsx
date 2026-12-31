@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import NextImage from "next/image";
 import { Trash2, Plus } from "lucide-react";
 import { MediaPicker, type PickedMedia } from "@/components/admin/media-picker";
@@ -17,7 +16,6 @@ interface HeroItem {
 }
 
 export function HeroImagesManager({ items, nextSortOrder }: { items: HeroItem[]; nextSortOrder: number }) {
-  const router = useRouter();
   const [desktopImage, setDesktopImage] = useState<PickedMedia | null>(null);
   const [mobileImage, setMobileImage] = useState<PickedMedia | null>(null);
   const [pending, startTransition] = useTransition();
@@ -42,7 +40,6 @@ export function HeroImagesManager({ items, nextSortOrder }: { items: HeroItem[];
         toast("Hero image added.");
         setDesktopImage(null);
         setMobileImage(null);
-        router.refresh();
       }
     });
   }
@@ -83,7 +80,6 @@ export function HeroImagesManager({ items, nextSortOrder }: { items: HeroItem[];
                   onChange={(e) =>
                     startTransition(async () => {
                       await toggleStoreHeroImageAction(item.id, e.target.checked);
-                      router.refresh();
                     })
                   }
                   className="h-4 w-4 rounded border-outline-variant"
@@ -97,7 +93,6 @@ export function HeroImagesManager({ items, nextSortOrder }: { items: HeroItem[];
                   startTransition(async () => {
                     await deleteStoreHeroImageAction(item.id);
                     toast("Hero image removed.");
-                    router.refresh();
                   })
                 }
                 className="text-error hover:opacity-70"

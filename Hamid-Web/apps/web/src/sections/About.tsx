@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { getDict } from "@/lib/i18n";
 
 export default async function About({ showCta = true }: { showCta?: boolean }) {

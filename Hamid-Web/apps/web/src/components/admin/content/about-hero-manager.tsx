@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { MediaPicker, type PickedMedia } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
@@ -9,7 +8,6 @@ import { toast } from "@/components/ui/toast";
 import { saveAboutHeroAction } from "@/lib/content/actions";
 
 export function AboutHeroManager({ initial }: { initial: PickedMedia | null }) {
-  const router = useRouter();
   const [image, setImage] = useState<PickedMedia | null>(initial);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +25,6 @@ export function AboutHeroManager({ initial }: { initial: PickedMedia | null }) {
         toast(res.error, "error");
       } else {
         toast("About page hero updated.");
-        router.refresh();
       }
     });
   }

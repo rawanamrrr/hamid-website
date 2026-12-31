@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { Menu, ShoppingCart, X } from "lucide-react";
 import { LogoutForm } from "@/components/auth/logout-form";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -18,7 +18,8 @@ interface NavUser {
   permissions: string[];
 }
 
-function CartBadge({ count }: { count: number }) {
+function CartBadge({ total }: { total: Promise<number> }) {
+  const count = use(total);
   if (count <= 0) return null;
   return (
     <span className="absolute top-0.5 end-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#57392D] px-1 text-[10px] font-bold text-white">
@@ -94,7 +95,7 @@ export default function Navbar({
   dict: Pick<Dictionary, "nav" | "product">;
   locale: Locale;
   user: NavUser | null;
-  cartCount: number;
+  cartCount: Promise<number>;
 }) {
   const ui = useUi();
   const pathname = stripLocalePrefix(usePathname());
@@ -233,7 +234,7 @@ export default function Navbar({
               className="relative w-11 h-11 flex items-center justify-center text-[#000000] active:text-[#57392D] transition-colors"
             >
               <ShoppingCart size={22} strokeWidth={2} />
-              <CartBadge count={cartCount} />
+              <Suspense fallback={null}><CartBadge total={cartCount} /></Suspense>
             </Link>
             {addedToCartDialog}
           </div>
@@ -304,7 +305,7 @@ export default function Navbar({
                 className="relative flex h-9 w-9 items-center justify-center text-[#000000] hover:text-[#57392D] transition-colors"
               >
                 <ShoppingCart size={18} strokeWidth={2} />
-                <CartBadge count={cartCount} />
+                <Suspense fallback={null}><CartBadge total={cartCount} /></Suspense>
               </Link>
               {addedToCartDialog}
             </div>

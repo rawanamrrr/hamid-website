@@ -1,7 +1,7 @@
 import { count, sum, eq, inArray, lt, and, isNull, desc, gte, sql } from "drizzle-orm";
 import { db, orders, payments, paymentMethods, storeProducts, orderItems, storeProductTranslations, customers, users } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
-import Link from "next/link";
+import Link from "@/components/link";
 import Image from "next/image";
 import { RevenueBarChart, OrderStatusDonut } from "@/components/admin/dashboard-charts";
 import type { OrderStatus } from "@hamid/db";

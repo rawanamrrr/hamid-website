@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { and, asc, eq, isNull, inArray } from "drizzle-orm";
 import { Plus, Pencil } from "lucide-react";
 import { db, menuItems, menuItemTranslations, menuItemSizes, menuCategories } from "@hamid/db";

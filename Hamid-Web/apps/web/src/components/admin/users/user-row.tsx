@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { updateUserRoleAction, toggleUserStatusAction } from "@/lib/users/actions";
 import { Tr, Td } from "@/components/admin/table";
 
@@ -24,7 +23,6 @@ export function UserRow({
   /** Assignable roles (any role except super_admin/customer) — omitted for the customer table, which never shows this select. */
   roleOptions?: { slug: string; name: string }[];
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const isSuperAdmin = roleSlug === "super_admin";
@@ -48,7 +46,6 @@ export function UserRow({
                 startTransition(async () => {
                   const res = await updateUserRoleAction(userId, e.target.value);
                   if ("error" in res) setError(res.error);
-                  else router.refresh();
                 })
               }
               className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-xs text-on-surface"
@@ -86,7 +83,6 @@ export function UserRow({
                 startTransition(async () => {
                   const res = await toggleUserStatusAction(userId, status === "active" ? "suspended" : "active");
                   if ("error" in res) setError(res.error);
-                  else router.refresh();
                 })
               }
               className="text-xs font-semibold text-primary hover:underline"

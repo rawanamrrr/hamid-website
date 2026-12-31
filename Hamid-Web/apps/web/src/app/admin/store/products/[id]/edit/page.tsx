@@ -7,10 +7,8 @@ export default async function EditStoreProductPage({ params }: { params: Promise
   const { id } = await params;
   const productId = Number(id);
 
-  const [product] = await db.select().from(storeProducts).where(eq(storeProducts.id, productId)).limit(1);
-  if (!product || product.deletedAt) notFound();
-
-  const [translations, categories, productMedia] = await Promise.all([
+  const [[product], translations, categories, productMedia] = await Promise.all([
+    db.select().from(storeProducts).where(eq(storeProducts.id, productId)).limit(1),
     db.select().from(storeProductTranslations).where(eq(storeProductTranslations.productId, productId)),
     db
       .select({ id: storeCategories.id, name: storeCategoryTranslations.name })
@@ -26,6 +24,7 @@ export default async function EditStoreProductPage({ params }: { params: Promise
       .where(eq(storeProductMedia.productId, productId))
       .orderBy(asc(storeProductMedia.sortOrder)),
   ]);
+  if (!product || product.deletedAt) notFound();
 
   const en = translations.find((t) => t.locale === "en");
   const ar = translations.find((t) => t.locale === "ar");

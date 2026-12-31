@@ -1,5 +1,6 @@
 import "server-only";
-import { and, eq, inArray, isNull, sum } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, sum, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
 import { db, carts, cartItems, storeProducts, storeProductTranslations, storeProductMedia, media } from "@hamid/db";
 import { getSessionUser } from "@/lib/auth/rbac";
 import { addCents, toCents, type Locale } from "@hamid/core";
@@ -26,64 +27,62 @@ export interface CartView {
 }
 
 /** Which cart belongs to this visitor, or null when they cannot have one yet. */
-async function ownCart() {
+export async function ownCart() {
   const user = await getSessionUser();
   if (user) return eq(carts.userId, Number(user.id));
   const token = await getGuestCartToken();
   return token ? eq(carts.guestToken, token) : null;
 }
 
-export async function getCurrentCartId(): Promise<number | null> {
-  const mine = await ownCart();
-  if (!mine) return null;
-  const [existing] = await db.select({ id: carts.id }).from(carts).where(mine).limit(1);
-  return existing?.id ?? null;
-}
+/** The visitor's cart id as part of a bigger question, which saves asking for it first. */
+export const cartIdOf = (mine: SQL) => db.select({ id: carts.id }).from(carts).where(mine).limit(1);
+
+const nameHere = alias(storeProductTranslations, "name_here");
+const nameEn = alias(storeProductTranslations, "name_en");
 
 export async function getCart(locale: Locale = "en"): Promise<CartView> {
-  const cartId = await getCurrentCartId();
-  if (!cartId) return { cartId: null, lines: [], subtotalCents: 0, itemCount: 0 };
+  const mine = await ownCart();
+  if (!mine) return { cartId: null, lines: [], subtotalCents: 0, itemCount: 0 };
 
-  const items = await db.select().from(cartItems).where(eq(cartItems.cartId, cartId));
-  if (items.length === 0) return { cartId, lines: [], subtotalCents: 0, itemCount: 0 };
+  // One question for the whole cart. Asked step by step (cart, items, products)
+  // this was three waits in a row, at checkout twice over.
+  const rows = await db
+    .select({
+      cartId: carts.id,
+      item: cartItems,
+      slug: storeProducts.slug,
+      stockQty: storeProducts.stockQty,
+      categoryId: storeProducts.categoryId,
+      name: sql<string | null>`coalesce(${nameHere.name}, ${nameEn.name})`,
+      image: sql<string | null>`(select ${media.url} from ${storeProductMedia} inner join ${media} on ${media.id} = ${storeProductMedia.mediaId} where ${storeProductMedia.productId} = ${cartItems.storeProductId} order by ${storeProductMedia.isPrimary} desc, ${storeProductMedia.sortOrder} limit 1)`,
+    })
+    .from(carts)
+    .leftJoin(cartItems, eq(cartItems.cartId, carts.id))
+    .leftJoin(storeProducts, and(eq(storeProducts.id, cartItems.storeProductId), isNull(storeProducts.deletedAt)))
+    .leftJoin(nameHere, and(eq(nameHere.productId, cartItems.storeProductId), eq(nameHere.locale, locale)))
+    .leftJoin(nameEn, and(eq(nameEn.productId, cartItems.storeProductId), eq(nameEn.locale, "en")))
+    .where(eq(carts.id, cartIdOf(mine)))
+    .orderBy(asc(cartItems.id));
 
-  const productIds = items.map((i) => i.storeProductId);
-  const [products, translations, mediaRows] = await Promise.all([
-    db.select().from(storeProducts).where(and(inArray(storeProducts.id, productIds), isNull(storeProducts.deletedAt))),
-    db.select().from(storeProductTranslations).where(inArray(storeProductTranslations.productId, productIds)),
-    db
-      .select({ productId: storeProductMedia.productId, url: media.url, isPrimary: storeProductMedia.isPrimary })
-      .from(storeProductMedia)
-      .innerJoin(media, eq(media.id, storeProductMedia.mediaId))
-      .where(inArray(storeProductMedia.productId, productIds)),
-  ]);
-
-  const productById = new Map(products.map((p) => [p.id, p]));
-
-  const lines: CartLineView[] = items.map((item) => {
-    const product = productById.get(item.storeProductId);
-    const t =
-      translations.find((tr) => tr.productId === item.storeProductId && tr.locale === locale) ??
-      translations.find((tr) => tr.productId === item.storeProductId && tr.locale === "en");
-    const img = mediaRows.find((m) => m.productId === item.storeProductId && m.isPrimary) ?? mediaRows.find((m) => m.productId === item.storeProductId);
+  const lines: CartLineView[] = rows.flatMap(({ item, ...r }) => {
+    if (!item) return [];
     const unitPriceCents = toCents(item.unitPriceSnapshot);
-
     return {
       id: item.id,
       productId: item.storeProductId,
-      slug: product?.slug ?? "",
-      name: t?.name ?? product?.slug ?? "Product",
-      image: img?.url ?? null,
+      slug: r.slug ?? "",
+      name: r.name ?? r.slug ?? "Product",
+      image: r.image,
       unitPriceCents,
       quantity: item.quantity,
       lineTotalCents: unitPriceCents * item.quantity,
-      stockQty: product?.stockQty ?? 0,
-      categoryId: product?.categoryId ?? 0,
+      stockQty: r.stockQty ?? 0,
+      categoryId: r.categoryId ?? 0,
     };
   });
 
   return {
-    cartId,
+    cartId: rows[0]?.cartId ?? null,
     lines,
     subtotalCents: addCents(...lines.map((l) => l.lineTotalCents)),
     itemCount: lines.reduce((total, l) => total + l.quantity, 0),
@@ -97,6 +96,6 @@ export async function getCart(locale: Locale = "en"): Promise<CartView> {
 export async function getCartItemCount(): Promise<number> {
   const mine = await ownCart();
   if (!mine) return 0;
-  const [row] = await db.select({ total: sum(cartItems.quantity) }).from(cartItems).where(eq(cartItems.cartId, db.select({ id: carts.id }).from(carts).where(mine).limit(1)));
+  const [row] = await db.select({ total: sum(cartItems.quantity) }).from(cartItems).where(eq(cartItems.cartId, cartIdOf(mine)));
   return Number(row?.total ?? 0);
 }

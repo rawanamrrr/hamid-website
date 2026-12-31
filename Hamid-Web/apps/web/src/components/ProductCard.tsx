@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState, useTransition } from "react";
 import { addToCart } from "@/lib/cart/add-to-cart";
 import { notifyAddedToCart } from "@/lib/cart/added-to-cart-bus";

@@ -83,7 +83,6 @@ export function RoleForm({
     }
     toast(roleId ? "Role updated." : "Role created.");
     router.push("/admin/roles");
-    router.refresh();
   }
 
   return (

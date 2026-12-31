@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { MediaPicker, type PickedMedia } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +18,6 @@ export interface CategoryCardItem {
 }
 
 function CardEditor({ item }: { item: CategoryCardItem }) {
-  const router = useRouter();
   const { current } = item;
   const [image, setImage] = useState<PickedMedia | null>({ id: current.mediaId, url: current.imageUrl });
   const [titleEn, setTitleEn] = useState(current.titleEn);
@@ -55,7 +53,6 @@ function CardEditor({ item }: { item: CategoryCardItem }) {
         toast(res.error, "error");
       } else {
         toast(`${item.label} updated.`);
-        router.refresh();
       }
     });
   }

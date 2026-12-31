@@ -1,6 +1,6 @@
 import type { MenuSectionView as MenuSection, MenuItemView as MenuItem, MenuHeroImageView } from "@/lib/menu/queries";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CategoryVisual } from "./CategoryVisual";
 import { IntroHeroBackground } from "./IntroHeroBackground";
 import { MenuStickyNav } from "./MenuStickyNav";

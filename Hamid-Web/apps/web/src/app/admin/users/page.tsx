@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc, eq, ne, notInArray, sql, count } from "drizzle-orm";
 import { db, users, userRoles, roles } from "@hamid/db";
 import { Table, Thead, Th, EmptyRow } from "@/components/admin/table";

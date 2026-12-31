@@ -199,3 +199,13 @@ body:has(.whatsapp-float) footer { padding-bottom: calc(5.5rem + var(--dock)); }
 @media (min-width: 1440px) {
   body:has(.whatsapp-float) footer { padding-bottom: var(--dock); }
 }
+
+/* While the next page is on its way. Waits a moment first, so quick pages never flash it. */
+.nav-progress {
+  position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 200; pointer-events: none;
+  background: #57392D; opacity: 0; transform: scaleX(0); transform-origin: left;
+  animation: navProgress 6s cubic-bezier(0.1, 0.7, 0.3, 1) 0.12s forwards;
+}
+[dir="rtl"] .nav-progress { transform-origin: right; }
+@keyframes navProgress { from { opacity: 1; transform: scaleX(0.05); } to { opacity: 1; transform: scaleX(0.92); } }
+@media (prefers-reduced-motion: reduce) { .nav-progress { animation: none; opacity: 1; transform: none; } }

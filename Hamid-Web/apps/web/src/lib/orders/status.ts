@@ -1,5 +1,6 @@
-import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, orders, orderItems, orderStatusHistory, storeProducts, type OrderStatus } from "@hamid/db";
+import { returnStock, takeStock } from "@/lib/store/stock";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -23,23 +24,19 @@ export async function changeOrderStatus(tx: Tx, change: { orderId: number; statu
 
   if (cancelling || reviving) {
     const items = await tx
-      .select({ productId: orderItems.storeProductId, name: orderItems.nameSnapshot, quantity: orderItems.quantity })
+      .select({ productId: storeProducts.id, name: orderItems.nameSnapshot, quantity: orderItems.quantity, stockQty: storeProducts.stockQty })
       .from(orderItems)
-      .where(and(eq(orderItems.orderId, orderId), isNotNull(orderItems.storeProductId)))
-      .orderBy(orderItems.storeProductId);
-    for (const item of items) {
-      const product = eq(storeProducts.id, item.productId!);
-      if (cancelling) {
-        await tx.update(storeProducts).set({ stockQty: sql`${storeProducts.stockQty} + ${item.quantity}` }).where(product);
-      } else {
-        const [result] = await tx
-          .update(storeProducts)
-          .set({ stockQty: sql`${storeProducts.stockQty} - ${item.quantity}` })
-          .where(and(product, gte(storeProducts.stockQty, item.quantity)));
-        if (result.affectedRows === 0) throw new OrderStatusError(`Not enough stock of ${item.name} to bring this order back.`);
-      }
-      moved = true;
+      .innerJoin(storeProducts, eq(storeProducts.id, orderItems.storeProductId))
+      .where(eq(orderItems.orderId, orderId))
+      .orderBy(storeProducts.id)
+      // Locked too, so the stock read here is still true when it is changed below.
+      .for("update");
+    if (cancelling) await returnStock(tx, items);
+    else if (!(await takeStock(tx, items))) {
+      const short = items.find((i) => i.stockQty < i.quantity) ?? items[0];
+      throw new OrderStatusError(`Not enough stock of ${short.name} to bring this order back.`);
     }
+    moved = items.length > 0;
   }
 
   await tx.update(orders).set({ status }).where(eq(orders.id, orderId));

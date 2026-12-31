@@ -16,3 +16,11 @@ export function stripLocalePrefix(pathname: string): string {
   }
   return pathname;
 }
+
+/** The other way round: "/store" → "/en/store". Leaves outside links, #anchors and files alone. */
+export function withLocalePrefix(href: string, locale: Locale): string {
+  if (!/^\/(?!\/|api\/|_next\/)/.test(href)) return href;
+  const [path] = href.split(/[?#]/);
+  if (stripLocalePrefix(path) !== path || /\.\w+$/.test(path)) return href;
+  return `/${locale}${path === "/" ? "" : path}${href.slice(path.length)}`;
+}

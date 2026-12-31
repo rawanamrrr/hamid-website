@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 /**
  * Friendly inline fallback for a page section whose data failed to load —

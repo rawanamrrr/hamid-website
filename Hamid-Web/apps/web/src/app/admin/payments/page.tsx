@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import NextImage from "next/image";
 import { desc, eq, count } from "drizzle-orm";
 import { db, payments, orders, paymentMethods, media } from "@hamid/db";

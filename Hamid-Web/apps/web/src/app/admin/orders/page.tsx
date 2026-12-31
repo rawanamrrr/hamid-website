@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc, eq, count } from "drizzle-orm";
 import { db, orders, type OrderStatus } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";

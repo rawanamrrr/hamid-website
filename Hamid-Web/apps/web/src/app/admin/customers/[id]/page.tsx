@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { desc, eq } from "drizzle-orm";
 import { db, customers, users, addresses, orders } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
@@ -11,18 +11,17 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
   const { id } = await params;
   const customerId = Number(id);
 
-  const [row] = await db
-    .select({ id: customers.id, fullName: users.fullName, email: users.email, phone: users.phone, loyaltyPoints: customers.loyaltyPoints })
-    .from(customers)
-    .innerJoin(users, eq(users.id, customers.userId))
-    .where(eq(customers.id, customerId))
-    .limit(1);
-  if (!row) notFound();
-
-  const [customerAddresses, customerOrders] = await Promise.all([
+  const [[row], customerAddresses, customerOrders] = await Promise.all([
+    db
+      .select({ id: customers.id, fullName: users.fullName, email: users.email, phone: users.phone, loyaltyPoints: customers.loyaltyPoints })
+      .from(customers)
+      .innerJoin(users, eq(users.id, customers.userId))
+      .where(eq(customers.id, customerId))
+      .limit(1),
     db.select().from(addresses).where(eq(addresses.customerId, customerId)).orderBy(desc(addresses.isDefault), desc(addresses.id)),
     db.select().from(orders).where(eq(orders.customerId, customerId)).orderBy(desc(orders.createdAt)),
   ]);
+  if (!row) notFound();
 
   return (
     <div>

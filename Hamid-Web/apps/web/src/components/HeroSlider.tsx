@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState, useTransition } from "react";
 import type { HeroSlideView } from "@/lib/content/queries";
 import { addToCart } from "@/lib/cart/add-to-cart";

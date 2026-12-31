@@ -1,13 +1,22 @@
 import "server-only";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull, or, type SQL } from "drizzle-orm";
 import { db, discounts, discountProducts, discountCategories } from "@hamid/db";
 import type { DiscountLike } from "@hamid/core";
 
-async function toDiscountLike(rows: (typeof discounts.$inferSelect)[]): Promise<DiscountLike[]> {
-  const ids = rows.map((r) => r.id);
-  const [prodLinks, catLinks] = await Promise.all([
-    ids.length ? db.select().from(discountProducts).where(inArray(discountProducts.discountId, ids)) : Promise.resolve([]),
-    ids.length ? db.select().from(discountCategories).where(inArray(discountCategories.discountId, ids)) : Promise.resolve([]),
+async function findDiscounts(which: SQL | undefined): Promise<DiscountLike[]> {
+  // Together: each is a round trip to a remote database.
+  const [rows, prodLinks, catLinks] = await Promise.all([
+    db.select().from(discounts).where(which),
+    db
+      .select({ discountId: discountProducts.discountId, storeProductId: discountProducts.storeProductId })
+      .from(discountProducts)
+      .innerJoin(discounts, eq(discounts.id, discountProducts.discountId))
+      .where(which),
+    db
+      .select({ discountId: discountCategories.discountId, storeCategoryId: discountCategories.storeCategoryId })
+      .from(discountCategories)
+      .innerJoin(discounts, eq(discounts.id, discountCategories.discountId))
+      .where(which),
   ]);
 
   return rows.map((r) => ({
@@ -28,17 +37,18 @@ async function toDiscountLike(rows: (typeof discounts.$inferSelect)[]): Promise<
   }));
 }
 
+const automatic = and(eq(discounts.isActive, true), isNull(discounts.code));
+
 /** Codeless discounts apply automatically to every matching cart. */
 export async function getAutoDiscounts(): Promise<DiscountLike[]> {
-  const rows = await db.select().from(discounts).where(and(eq(discounts.isActive, true), isNull(discounts.code)));
-  return toDiscountLike(rows);
+  return findDiscounts(automatic);
 }
 
-export async function getDiscountByCode(code: string): Promise<DiscountLike | null> {
+/** What can apply at checkout: the automatic discounts, plus the typed code's own (active or not). */
+export async function getCheckoutDiscounts(code?: string): Promise<{ autoDiscounts: DiscountLike[]; codeDiscount: DiscountLike | null }> {
   // Codes are stored uppercase (admin auto-uppercases on save) — normalize
   // the lookup so a customer typing lowercase still matches.
-  const [row] = await db.select().from(discounts).where(eq(discounts.code, code.trim().toUpperCase())).limit(1);
-  if (!row) return null;
-  const [result] = await toDiscountLike([row]);
-  return result;
+  const wanted = code?.trim().toUpperCase();
+  const all = await findDiscounts(wanted ? or(automatic, eq(discounts.code, wanted)) : automatic);
+  return { autoDiscounts: all.filter((d) => !d.code), codeDiscount: all.find((d) => d.code) ?? null };
 }

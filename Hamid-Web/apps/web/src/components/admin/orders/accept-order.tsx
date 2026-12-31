@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import NextImage from "next/image";
-import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { reviewPaymentAction } from "@/lib/payments/review-actions";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,6 @@ export function AcceptOrder({
   locale: Locale;
   dict: Dictionary["admin"]["acceptOrder"];
 }) {
-  const router = useRouter();
   const [choice, setChoice] = useState<"approved" | "rejected" | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +36,6 @@ export function AcceptOrder({
     startTransition(async () => {
       const res = await reviewPaymentAction(paymentId, decision).catch(() => ({ error: dict.failed }));
       if ("error" in res) setError(res.error);
-      else router.refresh();
     });
   }
 

@@ -5,7 +5,9 @@ import * as schema from "./schema";
 
 declare global {
   // eslint-disable-next-line no-var
-  var __hamidDbPoolV5: mysql.Pool | undefined;
+  var __hamidDbPoolV6: mysql.Pool | undefined;
+  // eslint-disable-next-line no-var
+  var __hamidDbWarm: boolean | undefined;
 }
 
 // mysql2 pools don't open a socket until the first query, so it's safe to
@@ -36,15 +38,14 @@ function createPool() {
   // gives enough headroom for one dev/prod process's own concurrent queries
   // while still leaving comfortable room under the host's 20-connection cap
   // if something else is sharing it. queueLimit:0 (unbounded) lets excess queries queue for a free connection
-  // rather than being rejected outright. maxIdle was 1, but opening a connection
-  // takes several round trips (about a second from far away), and nearly every
-  // page asks several things at once: keep 4 of the 5, for less than the 30s
-  // after which the server drops them.
+  // rather than being rejected outright. None are closed for being idle: opening
+  // one takes several round trips (about a second from far away), so whoever
+  // opened a page after a quiet spell waited for it. keepDatabaseWarm() stops the
+  // host dropping them; without it (scripts) the host closes them after 30s.
   const pool = mysql.createPool({
     uri: url ?? "mysql://placeholder:placeholder@localhost:3306/placeholder",
     connectionLimit: 5,
-    maxIdle: 4,
-    idleTimeout: 20_000,
+    maxIdle: 5,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10_000,
     connectTimeout: 8_000,
@@ -63,12 +64,27 @@ function createPool() {
   return pool;
 }
 
-// Reuse the pool across Next.js hot-reloads in dev. (Key is versioned so a
+// One pool per process: the proxy and the pages are separate bundles that each
+// opened their own, and dev hot-reloads add more. (Key is versioned so a
 // config change here takes effect on hot-reload instead of reusing a pool
 // built with stale options.)
-const pool = globalThis.__hamidDbPoolV5 ?? createPool();
-if (process.env.NODE_ENV !== "production") {
-  globalThis.__hamidDbPoolV5 = pool;
+const pool = (globalThis.__hamidDbPoolV6 ??= createPool());
+
+/** Opens the connections now and keeps them open. For the web server only (see instrumentation.ts). */
+export function keepDatabaseWarm(): void {
+  if (globalThis.__hamidDbWarm || !process.env.DATABASE_URL) return;
+  globalThis.__hamidDbWarm = true;
+  let busy = false;
+  const ping = async () => {
+    // While the database is unreachable, do not queue more behind the first try.
+    if (busy) return;
+    busy = true;
+    // All at once, so each lands on a different connection. A failed one is dropped by the pool.
+    await Promise.allSettled(Array.from({ length: 5 }, () => pool.query("SELECT 1")));
+    busy = false;
+  };
+  void ping();
+  setInterval(ping, 20_000).unref();
 }
 
 export const db = drizzle(pool, { schema, mode: "default" });

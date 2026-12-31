@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, orders, orderItems, payments, paymentMethods, customers } from "@hamid/db";
-import { auth } from "@/auth";
+import { getSessionUser } from "@/lib/auth/rbac";
 
 /**
  * Guest orders are looked up by order number alone (the standard "guest order
@@ -17,30 +17,30 @@ import { auth } from "@/auth";
  * guest-to-account auto-creation existed).
  */
 export async function getOwnedOrder(orderNumber: string) {
-  const session = await auth();
-  const [order] = await db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
+  const user = await getSessionUser();
+  const [[order], [customer]] = await Promise.all([
+    db.select().from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1),
+    user ? db.select({ id: customers.id }).from(customers).where(eq(customers.userId, Number(user.id))).limit(1) : [],
+  ]);
   if (!order) return null;
-
-  if (order.customerId && session?.user) {
-    const [customer] = await db.select().from(customers).where(eq(customers.userId, Number(session.user.id))).limit(1);
-    if (!customer || customer.id !== order.customerId) return null;
-  }
+  if (order.customerId && user && customer?.id !== order.customerId) return null;
   return order;
 }
 
 export async function getOrderDetail(orderNumber: string) {
-  const order = await getOwnedOrder(orderNumber);
-  if (!order) return null;
-
-  const [items, [payment]] = await Promise.all([
-    db.select().from(orderItems).where(eq(orderItems.orderId, order.id)),
+  const orderId = db.select({ id: orders.id }).from(orders).where(eq(orders.orderNumber, orderNumber)).limit(1);
+  const [order, items, [payment]] = await Promise.all([
+    getOwnedOrder(orderNumber),
+    db.select().from(orderItems).where(eq(orderItems.orderId, orderId)),
     db
       .select({ status: payments.status, methodCode: paymentMethods.code, methodName: paymentMethods.name })
       .from(payments)
       .innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId))
-      .where(eq(payments.orderId, order.id))
+      .where(eq(payments.orderId, orderId))
       .limit(1),
   ]);
+  // The ownership check decides whether any of it is shown.
+  if (!order) return null;
 
   return { order, items, payment };
 }

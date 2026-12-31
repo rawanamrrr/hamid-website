@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useErrorText, useUi } from "@/components/site/locale-provider";
 import { verifyEmailAction } from "@/lib/auth/email-verification";
 import { Card, CardContent, CardHeader, FormError } from "@/components/ui/card";

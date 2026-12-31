@@ -97,3 +97,13 @@ export const getInstapayDetails = unstable_cache(getInstapayDetailsImpl, ["setti
   revalidate: SETTINGS_REVALIDATE_SECONDS,
   tags: [SETTINGS_TAG],
 });
+
+/** Delivery fee for governorates that have no fee of their own. */
+async function getFlatDeliveryFeeImpl(): Promise<string> {
+  const value = await getSetting("checkout", "delivery_fee");
+  return typeof value === "string" ? value : "30.00";
+}
+export const getFlatDeliveryFee = unstable_cache(getFlatDeliveryFeeImpl, ["settings-flat-delivery-fee"], {
+  revalidate: SETTINGS_REVALIDATE_SECONDS,
+  tags: [SETTINGS_TAG],
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import NextImage from "next/image";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -40,16 +40,22 @@ export function CategoriesReorderList({
     [ids[index], ids[target]] = [ids[target], ids[index]];
     startTransition(async () => {
       const res = await reorderAction(ids);
-      if ("error" in res) toast(res.error, "error");
-      router.refresh();
+      // A save already comes back with the updated page; only a refusal needs asking again.
+      if ("error" in res) {
+        toast(res.error, "error");
+        router.refresh();
+      }
     });
   }
 
   function toggleActive(id: number, isActive: boolean) {
     startTransition(async () => {
       const res = await toggleActiveAction(id, isActive);
-      if ("error" in res) toast(res.error, "error");
-      router.refresh();
+      // A save already comes back with the updated page; only a refusal needs asking again.
+      if ("error" in res) {
+        toast(res.error, "error");
+        router.refresh();
+      }
     });
   }
 

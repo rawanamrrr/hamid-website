@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import crypto from "node:crypto";
 import { and, eq, isNull, gt } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -41,26 +42,32 @@ export async function requestPasswordResetAction(
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
   if (user && user.status === "active") {
-    // Invalidate any outstanding reset tokens for this user before issuing a new one.
-    await db.delete(passwordResets).where(eq(passwordResets.userId, user.id));
-
-    const rawToken = crypto.randomBytes(32).toString("hex");
-    await db.insert(passwordResets).values({
-      userId: user.id,
-      token: hashToken(rawToken),
-      expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
-    });
-
-    const resetUrl = `${appBaseUrl()}/reset-password?token=${rawToken}`;
-    await sendEmail({
-      to: user.email,
-      subject: "Reset your Hamid Afandi password",
-      text: `Hello ${user.fullName},\n\nWe received a request to reset your password. Use the link below within the next hour:\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
-      html: `<p>Hello ${user.fullName},</p><p>We received a request to reset your password. Use the link below within the next hour:</p><p><a href="${resetUrl}">Reset your password</a></p><p>If you didn't request this, you can safely ignore this email.</p>`,
-    });
+    // After the response: a slow mail server never holds the page up, and the
+    // time it takes does not reveal whether the email has an account.
+    after(() => sendResetLink(user).catch((err) => console.error("Password reset email failed:", err)));
   }
 
   return { success: true };
+}
+
+async function sendResetLink(user: typeof users.$inferSelect) {
+  // Invalidate any outstanding reset tokens for this user before issuing a new one.
+  await db.delete(passwordResets).where(eq(passwordResets.userId, user.id));
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  await db.insert(passwordResets).values({
+    userId: user.id,
+    token: hashToken(rawToken),
+    expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
+  });
+
+  const resetUrl = `${appBaseUrl()}/reset-password?token=${rawToken}`;
+  await sendEmail({
+    to: user.email,
+    subject: "Reset your Hamid Afandi password",
+    text: `Hello ${user.fullName},\n\nWe received a request to reset your password. Use the link below within the next hour:\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`,
+    html: `<p>Hello ${user.fullName},</p><p>We received a request to reset your password. Use the link below within the next hour:</p><p><a href="${resetUrl}">Reset your password</a></p><p>If you didn't request this, you can safely ignore this email.</p>`,
+  });
 }
 
 export async function resetPasswordAction(

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { getDict, getLocale } from "@/lib/i18n";
 import { getHomeCategoryCards, CATEGORY_CARD_KEYS, type CategoryCardPayload } from "@/lib/content/queries";
 import { DEFAULT_CATEGORY_CARDS } from "@/lib/content/defaults";

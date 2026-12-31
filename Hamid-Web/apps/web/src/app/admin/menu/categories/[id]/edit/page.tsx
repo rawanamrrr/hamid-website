@@ -7,21 +7,19 @@ export default async function EditMenuCategoryPage({ params }: { params: Promise
   const { id } = await params;
   const categoryId = Number(id);
 
-  const [category] = await db.select().from(menuCategories).where(eq(menuCategories.id, categoryId)).limit(1);
-  if (!category) notFound();
-
-  const translations = await db
-    .select()
-    .from(menuCategoryTranslations)
-    .where(eq(menuCategoryTranslations.categoryId, categoryId));
+  const [[found], translations] = await Promise.all([
+    db
+      .select({ category: menuCategories, image: { id: media.id, url: media.url } })
+      .from(menuCategories)
+      .leftJoin(media, eq(media.id, menuCategories.imageMediaId))
+      .where(eq(menuCategories.id, categoryId))
+      .limit(1),
+    db.select().from(menuCategoryTranslations).where(eq(menuCategoryTranslations.categoryId, categoryId)),
+  ]);
+  if (!found) notFound();
+  const { category, image } = found;
   const en = translations.find((t) => t.locale === "en");
   const ar = translations.find((t) => t.locale === "ar");
-
-  let image: { id: number; url: string } | null = null;
-  if (category.imageMediaId) {
-    const [row] = await db.select({ id: media.id, url: media.url }).from(media).where(eq(media.id, category.imageMediaId)).limit(1);
-    if (row) image = row;
-  }
 
   return (
     <div>

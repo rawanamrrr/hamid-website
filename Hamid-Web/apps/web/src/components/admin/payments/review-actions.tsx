@@ -1,13 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { reviewPaymentAction } from "@/lib/payments/review-actions";
 import { Button } from "@/components/ui/button";
 
 export function PaymentReviewActions({ paymentId }: { paymentId: number }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -15,7 +13,6 @@ export function PaymentReviewActions({ paymentId }: { paymentId: number }) {
     startTransition(async () => {
       const res = await reviewPaymentAction(paymentId, decision);
       if ("error" in res) setError(res.error);
-      else router.refresh();
     });
   }
 

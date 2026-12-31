@@ -68,7 +68,6 @@ export function MenuItemForm({
     }
     toast(itemId ? "Item updated." : "Item created.");
     router.push("/admin/menu/items");
-    router.refresh();
   }
 
   return (

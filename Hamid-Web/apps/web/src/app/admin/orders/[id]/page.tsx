@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import {
@@ -26,10 +26,15 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   const { id } = await params;
   const orderId = Number(id);
 
-  const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
-  if (!order) notFound();
-
-  const [items, history, paymentRows, address, customerAccount, user, locale, dict] = await Promise.all([
+  const [[found], items, history, paymentRows, user, locale, dict] = await Promise.all([
+    db
+      .select({ order: orders, address: addresses, account: { fullName: users.fullName, email: users.email, phone: users.phone } })
+      .from(orders)
+      .leftJoin(addresses, eq(addresses.id, orders.addressId))
+      .leftJoin(customers, eq(customers.id, orders.customerId))
+      .leftJoin(users, eq(users.id, customers.userId))
+      .where(eq(orders.id, orderId))
+      .limit(1),
     db.select().from(orderItems).where(eq(orderItems.orderId, orderId)),
     db.select().from(orderStatusHistory).where(eq(orderStatusHistory.orderId, orderId)).orderBy(desc(orderStatusHistory.createdAt)),
     db
@@ -46,19 +51,12 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
       .innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId))
       .leftJoin(media, eq(media.id, payments.proofMediaId))
       .where(eq(payments.orderId, orderId)),
-    order.addressId ? db.select().from(addresses).where(eq(addresses.id, order.addressId)).limit(1) : Promise.resolve([]),
-    order.customerId
-      ? db
-          .select({ fullName: users.fullName, email: users.email, phone: users.phone })
-          .from(customers)
-          .innerJoin(users, eq(users.id, customers.userId))
-          .where(eq(customers.id, order.customerId))
-          .limit(1)
-      : Promise.resolve([]),
     getSessionUser(),
     getLocale(),
     getDict(),
   ]);
+  if (!found) notFound();
+  const { order, address, account } = found;
 
   const toReview =
     order.status !== "cancelled" && hasPermission(user, "payments.review")
@@ -66,7 +64,6 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
       : undefined;
 
   const guestContact = order.guestContact as { name?: string; phone?: string; email?: string } | null;
-  const account = customerAccount[0];
   // guestContact (who to actually hand a Pickup order to / contact) takes
   // priority over the account's own details when both exist, since it may
   // deliberately differ (e.g. ordering for someone else).
@@ -147,9 +144,9 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
               </p>
               {customerPhone && <p className="mt-2 text-sm text-on-surface-variant">{customerPhone}</p>}
               {customerEmail && <p className="text-sm text-on-surface-variant">{customerEmail}</p>}
-              {address[0] && (
+              {address && (
                 <p className="mt-2 text-sm text-on-surface-variant">
-                  {[address[0].street, address[0].building, address[0].area, address[0].city, address[0].governorate]
+                  {[address.street, address.building, address.area, address.city, address.governorate]
                     .filter(Boolean)
                     .join(", ")}
                 </p>

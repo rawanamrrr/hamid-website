@@ -72,7 +72,6 @@ export function DiscountForm({
     }
     toast(discountId ? "Discount updated." : "Discount created.");
     router.push("/admin/discounts");
-    router.refresh();
   }
 
   // Surfaces validation failures on any field, including ones without their

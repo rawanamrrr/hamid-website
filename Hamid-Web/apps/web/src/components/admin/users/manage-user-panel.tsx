@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import type { PermissionSlug } from "@hamid/core";
 import {
   updateUserRoleAction,
@@ -50,7 +49,6 @@ export function ManageUserPanel({
   rolePermissions: PermissionSlug[];
   overridePermissions: PermissionSlug[];
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -78,7 +76,6 @@ export function ManageUserPanel({
       } else {
         setNotice(successMsg);
         toast(successMsg);
-        router.refresh();
       }
     });
   }

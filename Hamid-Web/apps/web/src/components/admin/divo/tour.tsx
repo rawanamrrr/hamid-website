@@ -30,7 +30,8 @@ function find(target: string): HTMLElement | null {
       found = all.filter((e) => e.textContent?.trim() === text);
       if (!found.length) found = all.filter((e) => e.textContent?.includes(text));
     } else {
-      found = [...document.querySelectorAll(one)].filter((e) => shown(e) || (e as HTMLInputElement).type === "checkbox");
+      // Links on the page start with the language: "/en/admin/…".
+      found = [...document.querySelectorAll(one.replaceAll('a[href="/', 'a[href$="/'))].filter((e) => shown(e) || (e as HTMLInputElement).type === "checkbox");
     }
     if (found[0]) return found[0] as HTMLElement;
   }

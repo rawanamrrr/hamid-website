@@ -2,7 +2,7 @@
 
 import "./divo.css";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, ChevronRight, Footprints, RotateCcw, X } from "lucide-react";

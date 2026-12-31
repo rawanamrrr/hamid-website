@@ -2,7 +2,8 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { MENU_HERO_TAG } from "@/lib/cache-tags";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, inArray } from "drizzle-orm";
+import { positionOf } from "@/lib/reorder";
 import {
   db,
   menuCategories,
@@ -130,11 +131,7 @@ export async function reorderMenuCategoriesAction(orderedIds: number[]): Promise
   const guard = await guardPermission("menu.manage");
   if ("error" in guard) return guard;
 
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await tx.update(menuCategories).set({ sortOrder: i }).where(eq(menuCategories.id, orderedIds[i]));
-    }
-  });
+  if (orderedIds.length > 0) await db.update(menuCategories).set({ sortOrder: positionOf(menuCategories.id, orderedIds) }).where(inArray(menuCategories.id, orderedIds));
   await logActivity({ actorUserId: Number(guard.id), action: "menu_category.reordered", entityType: "menu_category" });
   revalidateMenu();
   return { success: true };

@@ -3,10 +3,11 @@
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { useUi } from "@/components/site/locale-provider";
+import { useLocale, useUi } from "@/components/site/locale-provider";
 
 export function StoreSearchInput({ placeholder }: { placeholder: string }) {
   const ui = useUi();
+  const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const q = searchParams.get("q") ?? "";
@@ -25,7 +26,7 @@ export function StoreSearchInput({ placeholder }: { placeholder: string }) {
     const params = new URLSearchParams(searchParams);
     if (next.trim()) params.set("q", next.trim());
     else params.delete("q");
-    router.push(`/store?${params.toString()}`);
+    router.push(`/${locale}/store?${params.toString()}`);
   }
 
   function onChange(next: string) {

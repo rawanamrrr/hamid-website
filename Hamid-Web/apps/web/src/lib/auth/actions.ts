@@ -1,12 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { CredentialsSignin } from "next-auth";
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db, users, customers, roles, userRoles, carts, cartItems } from "@hamid/db";
 import { loginSchema, registerSchema } from "@hamid/core";
-import { auth, signIn, signOut } from "@/auth";
+import { signIn, signOut } from "@/auth";
 import { getGuestCartToken, clearGuestCartCookie } from "@/lib/cart/guest-token";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { sendVerificationEmail } from "./email-verification";
@@ -34,7 +35,7 @@ export async function loginAction(_prev: ActionResult | null, formData: FormData
     throw err;
   }
 
-  await mergeGuestCartIntoUser();
+  await mergeGuestCartIntoUser(parsed.data.email);
 
   const callbackUrl = typeof raw.callbackUrl === "string" && raw.callbackUrl ? raw.callbackUrl : "/";
   // Same-site paths only, so a crafted login link can't bounce people to another site.
@@ -86,7 +87,7 @@ export async function registerAction(_prev: ActionResult | null, formData: FormD
     if (!existingRole) await db.insert(userRoles).values({ userId, roleId: customerRole.id });
   }
 
-  await sendVerificationEmail(userId, email, fullName);
+  after(() => sendVerificationEmail(userId, email, fullName).catch((err) => console.error("Verification email failed:", err)));
 
   try {
     const result = await signIn("credentials", { email, password, redirect: false });
@@ -96,7 +97,7 @@ export async function registerAction(_prev: ActionResult | null, formData: FormD
     throw err;
   }
 
-  await mergeGuestCartIntoUser();
+  await mergeGuestCartIntoUser(email);
   redirect("/");
 }
 
@@ -107,49 +108,53 @@ export async function logoutAction(): Promise<void> {
   redirect("/");
 }
 
-/** Re-parents any items from the anonymous guest cart onto the now-authenticated user's cart. */
-async function mergeGuestCartIntoUser() {
-  const session = await auth();
+/**
+ * Re-parents any items from the anonymous guest cart onto the now-authenticated
+ * user's cart. Goes by the email that was just signed in with: auth() still sees
+ * the cookies this request arrived with, so it says nobody is signed in and the
+ * cart was silently left behind.
+ */
+async function mergeGuestCartIntoUser(email: string) {
   const guestToken = await getGuestCartToken();
-  if (!session?.user || !guestToken) return;
+  if (!guestToken) return;
 
-  const userId = Number(session.user.id);
-
-  const [guestCart] = await db
-    .select()
-    .from(carts)
-    .where(eq(carts.guestToken, guestToken))
-    .limit(1);
-  if (!guestCart) return;
-
-  const [userCart] = await db.select().from(carts).where(eq(carts.userId, userId)).limit(1);
+  const [[user], [guestCart], [userCart], guestItems, userItems] = await Promise.all([
+    db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1),
+    db.select({ id: carts.id }).from(carts).where(eq(carts.guestToken, guestToken)).limit(1),
+    db.select({ id: carts.id }).from(carts).innerJoin(users, eq(users.id, carts.userId)).where(eq(users.email, email)).limit(1),
+    db.select(getTableColumns(cartItems)).from(cartItems).innerJoin(carts, eq(carts.id, cartItems.cartId)).where(eq(carts.guestToken, guestToken)),
+    db.select(getTableColumns(cartItems)).from(cartItems).innerJoin(carts, eq(carts.id, cartItems.cartId)).innerJoin(users, eq(users.id, carts.userId)).where(eq(users.email, email)),
+  ]);
+  if (!user || !guestCart) return;
 
   if (!userCart) {
-    await db.update(carts).set({ userId, guestToken: null }).where(eq(carts.id, guestCart.id));
+    await db.update(carts).set({ userId: user.id, guestToken: null }).where(eq(carts.id, guestCart.id));
   } else {
-    const guestItems = await db.select().from(cartItems).where(eq(cartItems.cartId, guestCart.id));
-    for (const item of guestItems) {
-      const [existingLine] = await db
-        .select()
-        .from(cartItems)
-        .where(eq(cartItems.cartId, userCart.id))
-        .limit(1);
-      const matching = existingLine && existingLine.storeProductId === item.storeProductId ? existingLine : null;
-      if (matching) {
-        await db
-          .update(cartItems)
-          .set({ quantity: matching.quantity + item.quantity })
-          .where(eq(cartItems.id, matching.id));
-      } else {
-        await db.insert(cartItems).values({
-          cartId: userCart.id,
-          storeProductId: item.storeProductId,
-          quantity: item.quantity,
-          unitPriceSnapshot: item.unitPriceSnapshot,
-          notes: item.notes,
-        });
-      }
-    }
+    const isNew = (item: (typeof guestItems)[number]) => !userItems.some((u) => u.storeProductId === item.storeProductId);
+    const added = guestItems.filter(isNew);
+    await Promise.all([
+      ...guestItems
+        .filter((item) => !isNew(item))
+        .map((item) =>
+          db
+            .update(cartItems)
+            .set({ quantity: sql`${cartItems.quantity} + ${item.quantity}` })
+            .where(eq(cartItems.id, userItems.find((u) => u.storeProductId === item.storeProductId)!.id)),
+        ),
+      ...(added.length > 0
+        ? [
+            db.insert(cartItems).values(
+              added.map((item) => ({
+                cartId: userCart.id,
+                storeProductId: item.storeProductId,
+                quantity: item.quantity,
+                unitPriceSnapshot: item.unitPriceSnapshot,
+                notes: item.notes,
+              })),
+            ),
+          ]
+        : []),
+    ]);
     await db.delete(carts).where(eq(carts.id, guestCart.id));
   }
 

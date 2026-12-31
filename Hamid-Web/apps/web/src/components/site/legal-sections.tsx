@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { LegalSection } from "@/lib/content/pages";
 
 export function LegalSections({ sections, updated, contactLabel }: { sections: LegalSection[]; updated?: string; contactLabel: string }) {

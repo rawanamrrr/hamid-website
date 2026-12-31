@@ -7,18 +7,19 @@ export default async function EditStoreCategoryPage({ params }: { params: Promis
   const { id } = await params;
   const categoryId = Number(id);
 
-  const [category] = await db.select().from(storeCategories).where(eq(storeCategories.id, categoryId)).limit(1);
-  if (!category) notFound();
-
-  const translations = await db.select().from(storeCategoryTranslations).where(eq(storeCategoryTranslations.categoryId, categoryId));
+  const [[found], translations] = await Promise.all([
+    db
+      .select({ category: storeCategories, image: { id: media.id, url: media.url } })
+      .from(storeCategories)
+      .leftJoin(media, eq(media.id, storeCategories.imageMediaId))
+      .where(eq(storeCategories.id, categoryId))
+      .limit(1),
+    db.select().from(storeCategoryTranslations).where(eq(storeCategoryTranslations.categoryId, categoryId)),
+  ]);
+  if (!found) notFound();
+  const { category, image } = found;
   const en = translations.find((t) => t.locale === "en");
   const ar = translations.find((t) => t.locale === "ar");
-
-  let image: { id: number; url: string } | null = null;
-  if (category.imageMediaId) {
-    const [row] = await db.select({ id: media.id, url: media.url }).from(media).where(eq(media.id, category.imageMediaId)).limit(1);
-    if (row) image = row;
-  }
 
   return (
     <div>

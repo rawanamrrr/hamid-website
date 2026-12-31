@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import type { OrderStatus } from "@hamid/db";
 import { updateOrderStatusAction } from "@/lib/orders/actions";
 import { Button } from "@/components/ui/button";
@@ -17,7 +16,6 @@ const STATUSES: OrderStatus[] = [
 ];
 
 export function StatusUpdater({ orderId, currentStatus }: { orderId: number; currentStatus: OrderStatus }) {
-  const router = useRouter();
   const [status, setStatus] = useState<OrderStatus>(currentStatus);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +41,6 @@ export function StatusUpdater({ orderId, currentStatus }: { orderId: number; cur
             setError(null);
             const res = await updateOrderStatusAction(orderId, status);
             if ("error" in res) setError(res.error);
-            else router.refresh();
           })
         }
       >

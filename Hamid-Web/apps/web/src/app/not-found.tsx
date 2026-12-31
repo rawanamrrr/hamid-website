@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { getLocale } from "@/lib/i18n";
 import { UI } from "@/lib/i18n/ui";
 import { BRAND } from "@/lib/site";

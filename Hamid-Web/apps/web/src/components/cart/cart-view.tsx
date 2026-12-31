@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import Image from "next/image";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { addToCartAction, updateCartItemQuantityAction, removeCartItemAction } from "@/lib/cart/actions";
@@ -40,9 +40,11 @@ export function CartView({ lines, subtotalCents, dict }: { lines: CartLineView[]
     setError(null);
     startTransition(async () => {
       const res = await action();
-      if ("error" in res) setError(res.error as string);
-      else onDone?.();
-      router.refresh();
+      // A change already comes back with the updated cart; only a refusal needs asking again.
+      if ("error" in res) {
+        setError(res.error as string);
+        router.refresh();
+      } else onDone?.();
     });
   }
 

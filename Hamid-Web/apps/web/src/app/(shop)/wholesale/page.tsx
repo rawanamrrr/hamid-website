@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { SimplePageHero } from "@/components/SimplePageHero";
 import { getLocale } from "@/lib/i18n";
 import { buildMetadata } from "@/lib/site";

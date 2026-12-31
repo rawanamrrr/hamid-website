@@ -63,7 +63,6 @@ export function StoreProductForm({
     }
     toast(productId ? "Product updated." : "Product created.");
     router.push("/admin/store/products");
-    router.refresh();
   }
 
   return (

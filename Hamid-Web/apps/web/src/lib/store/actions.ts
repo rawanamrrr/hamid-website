@@ -2,7 +2,8 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { STORE_HERO_TAG } from "@/lib/cache-tags";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, inArray } from "drizzle-orm";
+import { positionOf } from "@/lib/reorder";
 import {
   db,
   storeCategories,
@@ -132,11 +133,7 @@ export async function reorderStoreCategoriesAction(orderedIds: number[]): Promis
   const guard = await guardPermission("store.manage");
   if ("error" in guard) return guard;
 
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await tx.update(storeCategories).set({ sortOrder: i }).where(eq(storeCategories.id, orderedIds[i]));
-    }
-  });
+  if (orderedIds.length > 0) await db.update(storeCategories).set({ sortOrder: positionOf(storeCategories.id, orderedIds) }).where(inArray(storeCategories.id, orderedIds));
   await logActivity({ actorUserId: Number(guard.id), action: "store_category.reordered", entityType: "store_category" });
   revalidateStore();
   return { success: true };

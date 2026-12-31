@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { updateSiteSettingsAction, type SiteSettingsInput, type GovernorateFee } from "@/lib/settings/actions";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,6 @@ import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/component
 import { toast } from "@/components/ui/toast";
 
 export function SettingsForm({ initial }: { initial: SiteSettingsInput }) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fees, setFees] = useState<GovernorateFee[]>(initial.governorateFees);
@@ -40,7 +38,6 @@ export function SettingsForm({ initial }: { initial: SiteSettingsInput }) {
       return;
     }
     toast("Settings saved.");
-    router.refresh();
   }
 
   function setFee(index: number, patch: Partial<GovernorateFee>) {

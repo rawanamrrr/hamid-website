@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createStaffUserAction } from "@/lib/users/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, FormError } from "@/components/ui/card";
 
 export function NewStaffForm({ roleOptions }: { roleOptions: { slug: string; name: string }[] }) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +25,6 @@ export function NewStaffForm({ roleOptions }: { roleOptions: { slug: string; nam
       setError(res.error);
       return;
     }
-    router.refresh();
   }
 
   return (

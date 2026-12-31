@@ -18,11 +18,12 @@ export default async function ShopLayout({
   // The nav's session/cart lookups are non-critical — if the DB blips or
   // hangs, render the page logged-out with an empty badge instead of failing
   // (or stalling) every route.
-  const [locale, dict, user, cartCount, branches] = await Promise.all([
+  // Not waited for: the page would stand still for the little number on the cart.
+  const cartCount = withDbTimeout(getCartItemCount()).catch(() => 0);
+  const [locale, dict, user, branches] = await Promise.all([
     getLocale(),
     getDict(),
     withDbTimeout(getSessionUser()).catch(() => null),
-    withDbTimeout(getCartItemCount()).catch(() => 0),
     withDbTimeout(getBranches()).catch(() => []),
   ]);
   const consent = (await cookies()).get(CONSENT_COOKIE)?.value;

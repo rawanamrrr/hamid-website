@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CircleUserRound, LogOut, Menu } from "lucide-react";
 import { LogoutForm } from "@/components/auth/logout-form";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";

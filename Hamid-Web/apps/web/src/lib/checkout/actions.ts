@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { redirect } from "next/navigation";
-import { eq, and, gte, count, sql } from "drizzle-orm";
+import { eq, and, count, inArray, ne, sql } from "drizzle-orm";
 import {
   db,
   users,
@@ -18,10 +18,8 @@ import {
   discounts,
   payments,
   paymentMethods,
-  storeProducts,
   carts,
   cartItems,
-  settings,
   media,
 } from "@hamid/db";
 import {
@@ -36,16 +34,17 @@ import {
 } from "@hamid/core";
 import { auth } from "@/auth";
 import { getCart } from "@/lib/cart/queries";
-import { getAutoDiscounts, getDiscountByCode } from "@/lib/discounts/resolve";
+import { getCheckoutDiscounts } from "@/lib/discounts/resolve";
 import { getGuestCartToken, clearGuestCartCookie } from "@/lib/cart/guest-token";
 import type { ActionResult } from "@/lib/auth/rbac";
 import { sendEmail } from "@/lib/email/mailer";
-import { getGovernorateFees, getInstapayDetails, getNotificationEmail, isGuestCheckoutEnabled } from "@/lib/settings/queries";
+import { getFlatDeliveryFee, getGovernorateFees, getInstapayDetails, getNotificationEmail, isGuestCheckoutEnabled } from "@/lib/settings/queries";
 import { formatMoney } from "@hamid/core";
 import { getLocale } from "@/lib/i18n";
+import { findShortage, takeStock, type StockLine } from "@/lib/store/stock";
 import { notifyNewOrder } from "@/lib/push/send";
 
-/** Stock ran out between loading the page and placing the order; the message is safe to show. */
+/** Stock ran out between loading the page and placing the order. */
 class OutOfStockError extends Error {}
 
 /**
@@ -59,8 +58,7 @@ async function getDeliveryFeeCents(governorate?: string | null): Promise<number>
     const match = fees.find((g) => g.name.trim().toLowerCase() === governorate.trim().toLowerCase());
     if (match) return toCents(match.fee);
   }
-  const [row] = await db.select().from(settings).where(and(eq(settings.group, "checkout"), eq(settings.key, "delivery_fee"))).limit(1);
-  return toCents((row?.value as string) ?? "30.00");
+  return toCents(await getFlatDeliveryFee());
 }
 
 /**
@@ -71,7 +69,7 @@ async function getDeliveryFeeCents(governorate?: string | null): Promise<number>
 async function computeCheckoutPricing(
   fulfillmentType: "delivery" | "pickup",
   discountCode: string | undefined,
-  governorate?: string | null,
+  governorate?: string | null | Promise<string | null>,
 ) {
   const session = await auth();
   const userId = session?.user ? Number(session.user.id) : null;
@@ -79,11 +77,17 @@ async function computeCheckoutPricing(
   // The names in the visitor's language are what gets stored on the order.
   const locale = await getLocale();
   // Together, not one after the other: each is a round trip to a remote database.
-  const [cart, autoDiscounts, codeDiscount, deliveryFeeCents] = await Promise.all([
+  const [cart, { autoDiscounts, codeDiscount }, deliveryFeeCents, [redemptions]] = await Promise.all([
     getCart(locale),
-    getAutoDiscounts(),
-    discountCode ? getDiscountByCode(discountCode) : null,
-    fulfillmentType === "delivery" ? getDeliveryFeeCents(governorate) : 0,
+    getCheckoutDiscounts(discountCode),
+    fulfillmentType === "delivery" ? Promise.resolve(governorate).then(getDeliveryFeeCents) : 0,
+    discountCode && userId
+      ? db
+          .select({ value: count() })
+          .from(discountRedemptions)
+          .innerJoin(discounts, eq(discounts.id, discountRedemptions.discountId))
+          .where(and(eq(discounts.code, discountCode.trim().toUpperCase()), eq(discountRedemptions.userId, userId)))
+      : [],
   ]);
 
   const lines: CartLineLike[] = cart.lines.map((l) => ({
@@ -93,19 +97,10 @@ async function computeCheckoutPricing(
     quantity: l.quantity,
   }));
 
-  let userRedemptionCount = 0;
-  if (codeDiscount && userId) {
-    const [row] = await db
-      .select({ value: count() })
-      .from(discountRedemptions)
-      .where(and(eq(discountRedemptions.discountId, codeDiscount.id), eq(discountRedemptions.userId, userId)));
-    userRedemptionCount = row?.value ?? 0;
-  }
-
   const discountResult = applyDiscountsToCart(
     lines,
     autoDiscounts,
-    codeDiscount ? { discount: codeDiscount, userRedemptionCount } : null,
+    codeDiscount ? { discount: codeDiscount, userRedemptionCount: redemptions?.value ?? 0 } : null,
   );
 
   const totals = computeOrderTotals({
@@ -152,6 +147,20 @@ export async function previewOrderTotalsAction(
   };
 }
 
+/** Only reads, so it can be asked together with everything else checkout needs. */
+async function findGuestAccount(email: string) {
+  const [[existingUser], [customerRole]] = await Promise.all([
+    db
+      .select({ id: users.id, passwordHash: users.passwordHash, customerId: customers.id })
+      .from(users)
+      .leftJoin(customers, eq(customers.userId, users.id))
+      .where(eq(users.email, email))
+      .limit(1),
+    db.select({ id: roles.id }).from(roles).where(eq(roles.slug, "customer")).limit(1),
+  ]);
+  return { existingUser, customerRole };
+}
+
 /**
  * Guests who provide an email at checkout get an account created for them
  * automatically, so their order and address are there next time they sign
@@ -162,15 +171,14 @@ export async function previewOrderTotalsAction(
  * no password yet; registerAction lets that email "claim" it later by
  * setting one, instead of bouncing with "already exists".
  */
-async function resolveOrCreateGuestCustomer(contact: { name: string; phone: string; email?: string }): Promise<number | null> {
-  const email = contact.email?.trim();
-  if (!email) return null;
-
-  const [existingUser] = await db.select({ id: users.id, passwordHash: users.passwordHash }).from(users).where(eq(users.email, email)).limit(1);
+async function resolveOrCreateGuestCustomer(
+  contact: { name: string; phone: string },
+  email: string,
+  { existingUser, customerRole }: Awaited<ReturnType<typeof findGuestAccount>>,
+): Promise<number | null> {
   if (existingUser) {
     if (existingUser.passwordHash) return null;
-    const [existingCustomer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.userId, existingUser.id)).limit(1);
-    if (existingCustomer) return existingCustomer.id;
+    if (existingUser.customerId) return existingUser.customerId;
     const [newCustomer] = await db.insert(customers).values({ userId: existingUser.id }).$returningId();
     return newCustomer.id;
   }
@@ -179,12 +187,10 @@ async function resolveOrCreateGuestCustomer(contact: { name: string; phone: stri
     .insert(users)
     .values({ email, phone: contact.phone || null, fullName: contact.name, passwordHash: null, status: "active" })
     .$returningId();
-  const [customerRow] = await db.insert(customers).values({ userId: userRow.id }).$returningId();
-
-  const [customerRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.slug, "customer")).limit(1);
-  if (customerRole) {
-    await db.insert(userRoles).values({ userId: userRow.id, roleId: customerRole.id });
-  }
+  const [[customerRow]] = await Promise.all([
+    db.insert(customers).values({ userId: userRow.id }).$returningId(),
+    customerRole ? db.insert(userRoles).values({ userId: userRow.id, roleId: customerRole.id }) : null,
+  ]);
 
   return customerRow.id;
 }
@@ -203,18 +209,49 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
     return { error: "Guest checkout is currently disabled. Please sign in to place an order." };
   }
 
-  // Resolve the delivery governorate first — it determines the delivery fee.
-  let governorate: string | null = data.newAddress?.governorate ?? null;
-  if (data.fulfillmentType === "delivery" && !governorate && data.addressId) {
-    const [saved] = await db.select({ governorate: addresses.governorate }).from(addresses).where(eq(addresses.id, data.addressId)).limit(1);
-    governorate = saved?.governorate ?? null;
-  }
+  const isDelivery = data.fulfillmentType === "delivery";
+  const isInstapay = data.paymentMethodCode === "instapay";
+  const signedInId = session?.user ? Number(session.user.id) : null;
 
-  const { cart, userId, codeDiscount, discountResult, totals } = await computeCheckoutPricing(
-    data.fulfillmentType,
-    data.discountCode,
-    governorate,
-  );
+  const guestEmail = signedInId ? undefined : data.guestContact?.email?.trim();
+
+  // Must belong to this customer — otherwise anyone could pass an arbitrary
+  // addressId and have their order shipped to/reveal a stranger's saved
+  // delivery address.
+  const savedAddress =
+    isDelivery && data.addressId && signedInId
+      ? db
+          .select({ id: addresses.id, governorate: addresses.governorate })
+          .from(addresses)
+          .innerJoin(customers, eq(customers.id, addresses.customerId))
+          .where(and(eq(addresses.id, data.addressId), eq(customers.userId, signedInId)))
+          .limit(1)
+          .then(([row]) => row ?? null)
+      : Promise.resolve(null);
+
+  // Everything that only reads is asked for together: one after the other, the
+  // customer waited through a dozen round trips before the order was even started.
+  const [{ cart, userId, codeDiscount, discountResult, totals }, ownedAddress, [method], instapay, [proof], [customer], guestAccount] = await Promise.all([
+    // The governorate determines the delivery fee.
+    computeCheckoutPricing(
+      data.fulfillmentType,
+      data.discountCode,
+      data.newAddress?.governorate ?? savedAddress.then((a) => a?.governorate ?? null),
+    ),
+    savedAddress,
+    db.select().from(paymentMethods).where(and(eq(paymentMethods.code, data.paymentMethodCode), eq(paymentMethods.isActive, true))).limit(1),
+    isInstapay ? getInstapayDetails() : null,
+    // Only a screenshot uploaded through checkout counts, not any media id.
+    isInstapay
+      ? db
+          .select({ id: media.id })
+          .from(media)
+          .where(and(eq(media.id, data.paymentProofMediaId ?? 0), eq(media.folder, "payment-proofs"), eq(media.isPrivate, true)))
+          .limit(1)
+      : [],
+    signedInId ? db.select({ id: customers.id }).from(customers).where(eq(customers.userId, signedInId)).limit(1) : [],
+    guestEmail ? findGuestAccount(guestEmail) : null,
+  ]);
   if (cart.lines.length === 0) return { error: "Your cart is empty." };
 
   for (const line of cart.lines) {
@@ -225,59 +262,36 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
   // the checkout page already surfaces why it didn't apply (see
   // previewOrderTotalsAction); the order simply proceeds without that discount.
 
-  const [method] = await db.select().from(paymentMethods).where(and(eq(paymentMethods.code, data.paymentMethodCode), eq(paymentMethods.isActive, true))).limit(1);
   if (!method) return { error: "Selected payment method is not available." };
-  if (data.paymentMethodCode === "instapay") {
-    if (!(await getInstapayDetails()).number) return { error: "Selected payment method is not available." };
-    // Only a screenshot uploaded through checkout counts, not any media id.
-    const [proof] = await db
-      .select({ id: media.id })
-      .from(media)
-      .where(and(eq(media.id, data.paymentProofMediaId ?? 0), eq(media.folder, "payment-proofs"), eq(media.isPrivate, true)))
-      .limit(1);
+  if (isInstapay) {
+    if (!instapay?.number) return { error: "Selected payment method is not available." };
     if (!proof) return { error: "Please upload your InstaPay payment screenshot." };
   }
+  if (isDelivery && data.addressId && !ownedAddress) return { error: "That saved address is no longer available." };
+  if (isDelivery && !data.addressId && !data.newAddress) return { error: "A delivery address is required." };
 
-  let customerId: number | null = null;
-  if (userId) {
-    const [customer] = await db.select().from(customers).where(eq(customers.userId, userId)).limit(1);
-    customerId = customer?.id ?? null;
-  } else if (data.guestContact?.email) {
-    customerId = await resolveOrCreateGuestCustomer(data.guestContact);
-  }
+  let customerId: number | null = customer?.id ?? null;
+  if (guestEmail && guestAccount) customerId = await resolveOrCreateGuestCustomer(data.guestContact!, guestEmail, guestAccount);
 
-  // ── Address resolution (delivery only) ────────────────────────────────
-  let addressId: number | null = null;
-  if (data.fulfillmentType === "delivery") {
-    if (data.addressId) {
-      // Must belong to this customer — otherwise anyone could pass an
-      // arbitrary addressId and have their order shipped to/reveal a
-      // stranger's saved delivery address.
-      const [owned] = await db
-        .select({ id: addresses.id })
-        .from(addresses)
-        .where(and(eq(addresses.id, data.addressId), customerId ? eq(addresses.customerId, customerId) : sql`false`))
-        .limit(1);
-      if (!owned) return { error: "That saved address is no longer available." };
-      addressId = owned.id;
-    } else if (data.newAddress) {
-      const guestToken = customerId ? null : await getGuestCartToken();
-      if (customerId && data.newAddress.isDefault) {
-        // Only one saved address should be "the" default per customer.
-        await db.update(addresses).set({ isDefault: false }).where(eq(addresses.customerId, customerId));
-      }
-      const [row] = await db
-        .insert(addresses)
-        .values({ ...data.newAddress, customerId, guestToken })
-        .$returningId();
-      addressId = row.id;
-    } else {
-      return { error: "A delivery address is required." };
+  // ── Address (delivery only) ───────────────────────────────────────────
+  let addressId: number | null = ownedAddress?.id ?? null;
+  if (isDelivery && !addressId && data.newAddress) {
+    const guestToken = customerId ? null : await getGuestCartToken();
+    const [row] = await db
+      .insert(addresses)
+      .values({ ...data.newAddress, customerId, guestToken })
+      .$returningId();
+    addressId = row.id;
+    if (customerId && data.newAddress.isDefault) {
+      // Only one saved address should be "the" default per customer.
+      const others = and(eq(addresses.customerId, customerId), ne(addresses.id, row.id));
+      after(() => db.update(addresses).set({ isDefault: false }).where(others).catch((err) => console.error("Could not reset the default address:", err)));
     }
   }
 
   // ── Create order ──────────────────────────────────────────────────────
   const orderNumber = generateOrderNumber();
+  const stockLines: StockLine[] = cart.lines.map((l) => ({ productId: l.productId, name: l.name, quantity: l.quantity }));
 
   let orderId: number;
   try {
@@ -328,19 +342,15 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
           amount: fromCents(a.amountCents),
         })),
       );
-      for (const a of discountResult.appliedDiscounts) {
-        await tx
-          .update(discounts)
-          .set({ usedCount: sql`${discounts.usedCount} + 1` })
-          .where(eq(discounts.id, a.discountId));
-        if (a.isCode) {
-          await tx.insert(discountRedemptions).values({
-            discountId: a.discountId,
-            orderId: orderRow.id,
-            userId,
-            amount: fromCents(a.amountCents),
-          });
-        }
+      await tx
+        .update(discounts)
+        .set({ usedCount: sql`${discounts.usedCount} + 1` })
+        .where(inArray(discounts.id, discountResult.appliedDiscounts.map((a) => a.discountId)));
+      const redeemed = discountResult.appliedDiscounts.filter((a) => a.isCode);
+      if (redeemed.length > 0) {
+        await tx.insert(discountRedemptions).values(
+          redeemed.map((a) => ({ discountId: a.discountId, orderId: orderRow.id, userId, amount: fromCents(a.amountCents) })),
+        );
       }
     }
 
@@ -355,30 +365,18 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
       proofMediaId: data.paymentMethodCode === "instapay" ? data.paymentProofMediaId : null,
     });
 
-    for (const line of cart.lines) {
-      // Guard the decrement with stockQty >= quantity so two concurrent
-      // checkouts can't both pass the earlier read-only check and both
-      // decrement past zero (TOCTOU race). If this doesn't match any row,
-      // someone else's order already used up the remaining stock — abort
-      // the whole transaction rather than sell something we don't have.
-      const [result] = await tx
-        .update(storeProducts)
-        .set({ stockQty: sql`${storeProducts.stockQty} - ${line.quantity}` })
-        .where(and(eq(storeProducts.id, line.productId), gte(storeProducts.stockQty, line.quantity)));
-      if (result.affectedRows === 0) {
-        throw new OutOfStockError(`${line.name} no longer has enough stock.`);
-      }
-    }
+    if (cart.cartId) await tx.delete(cartItems).where(eq(cartItems.cartId, cart.cartId));
 
-    if (cart.cartId) {
-      await tx.delete(cartItems).where(eq(cartItems.cartId, cart.cartId));
-      await tx.update(carts).set({ status: "converted" }).where(eq(carts.id, cart.cartId));
-    }
+    // Two concurrent checkouts can both pass the earlier read-only check; this
+    // one cannot be passed twice. If something ran out in between, abort the
+    // whole order rather than sell what we don't have. Last, so other orders
+    // for the same product wait as little as possible.
+    if (!(await takeStock(tx, stockLines))) throw new OutOfStockError();
 
     return orderRow.id;
   });
   } catch (err) {
-    if (err instanceof OutOfStockError) return { error: err.message };
+    if (err instanceof OutOfStockError) return { error: `${await findShortage(stockLines)} no longer has enough stock.` };
     console.error("placeOrderAction failed:", err);
     return { error: "Could not place your order. Please try again." };
   }
@@ -387,6 +385,11 @@ export async function placeOrderAction(input: CheckoutInput): Promise<{ error: s
 
   const recipientEmail = session?.user?.email ?? data.guestContact?.email;
   const recipientName = session?.user?.name ?? data.guestContact?.name ?? "there";
+
+  const { cartId } = cart;
+  if (cartId) {
+    after(() => db.update(carts).set({ status: "converted" }).where(eq(carts.id, cartId)).catch((err) => console.error("Could not mark the cart as used:", err)));
+  }
 
   after(() =>
     notifyNewOrder({

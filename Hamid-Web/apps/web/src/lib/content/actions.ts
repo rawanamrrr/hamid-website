@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { positionOf } from "@/lib/reorder";
 import { db, banners, bannerTranslations, contentBlocks } from "@hamid/db";
 import { guardPermission, type ActionResult } from "@/lib/auth/rbac";
 import {
@@ -111,11 +112,7 @@ export async function reorderBannersAction(orderedIds: number[]): Promise<Action
   const guard = await guardPermission("content.manage");
   if ("error" in guard) return guard;
 
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await tx.update(banners).set({ sortOrder: i }).where(eq(banners.id, orderedIds[i]));
-    }
-  });
+  if (orderedIds.length > 0) await db.update(banners).set({ sortOrder: positionOf(banners.id, orderedIds) }).where(inArray(banners.id, orderedIds));
   revalidateContent();
   return { success: true };
 }

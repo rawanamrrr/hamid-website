@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { MapPin, Pencil, Trash2, X } from "lucide-react";
 import { createBranchAction, updateBranchAction, deleteBranchAction, type BranchInput } from "@/lib/branches/actions";
 import { Button } from "@/components/ui/button";
@@ -98,7 +97,6 @@ function BranchForm({
 }
 
 export function BranchesManager({ items }: { items: BranchItem[] }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -113,7 +111,6 @@ export function BranchesManager({ items }: { items: BranchItem[] }) {
       } else {
         toast(successMsg);
         setEditingId(null);
-        router.refresh();
       }
     });
   }
