@@ -306,6 +306,17 @@
     "brandName": "Hamid Afandi",
     "myAccount": "My account",
     "logout": "Log out",
+    "acceptOrder": {
+      "title": "InstaPay payment to check",
+      "check": "Make sure this amount reached your InstaPay account, then accept. The customer is emailed.",
+      "noProof": "No screenshot was uploaded. Check your InstaPay account before you accept. The customer is emailed.",
+      "accept": "Accept order",
+      "approve": "Approve payment",
+      "reject": "Reject payment",
+      "openProof": "Open the payment screenshot",
+      "rejectConfirm": "Reject this payment? This can't be undone. The customer is emailed, and the order stays open until you cancel it.",
+      "failed": "Could not save. Refresh the page and check the payment before trying again."
+    },
     "alerts": {
       "title": "New order alerts",
       "intro": "Get a notification on this device whenever someone places an order, even when the site is closed.",

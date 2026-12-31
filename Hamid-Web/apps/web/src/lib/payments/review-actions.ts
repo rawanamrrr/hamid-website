@@ -68,12 +68,13 @@ export async function reviewPaymentAction(
       const message = approved
         ? `Great news — we've confirmed your InstaPay payment for order ${order.orderNumber}. Your order is now being prepared.`
         : `We were unable to confirm your InstaPay payment for order ${order.orderNumber}.${notes ? ` Note: ${notes}` : ""} Please contact us so we can help sort this out.`;
+      // The decision is already saved: a mail failure must not look like it was not.
       await sendEmail({
         to: recipientEmail,
         subject,
         text: `Hello ${recipientName},\n\n${message}`,
         html: `<p>Hello ${recipientName},</p><p>${message}</p>`,
-      });
+      }).catch((err) => console.error("Payment decision email failed:", err));
     }
   }
 

@@ -11,11 +11,16 @@ import {
   addresses,
   customers,
   users,
+  media,
 } from "@hamid/db";
 import { formatMoney, toCents } from "@hamid/core";
 import { Card, CardContent } from "@/components/ui/card";
+import { AcceptOrder } from "@/components/admin/orders/accept-order";
 import { StatusUpdater } from "@/components/admin/orders/status-updater";
 import { shopDateTime } from "@/lib/dates";
+import { getSessionUser, hasPermission } from "@/lib/auth/rbac";
+import { getDict, getLocale } from "@/lib/i18n";
+import { authenticatedDeliveryUrl } from "@/lib/media/cloudinary";
 
 export default async function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,7 +29,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order) notFound();
 
-  const [items, history, paymentRows, address, customerAccount] = await Promise.all([
+  const [items, history, paymentRows, address, customerAccount, user, locale, dict] = await Promise.all([
     db.select().from(orderItems).where(eq(orderItems.orderId, orderId)),
     db.select().from(orderStatusHistory).where(eq(orderStatusHistory.orderId, orderId)).orderBy(desc(orderStatusHistory.createdAt)),
     db
@@ -32,11 +37,14 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
         id: payments.id,
         status: payments.status,
         amount: payments.amount,
+        methodCode: paymentMethods.code,
         methodName: paymentMethods.name,
         proofMediaId: payments.proofMediaId,
+        proofObjectKey: media.objectKey,
       })
       .from(payments)
       .innerJoin(paymentMethods, eq(paymentMethods.id, payments.methodId))
+      .leftJoin(media, eq(media.id, payments.proofMediaId))
       .where(eq(payments.orderId, orderId)),
     order.addressId ? db.select().from(addresses).where(eq(addresses.id, order.addressId)).limit(1) : Promise.resolve([]),
     order.customerId
@@ -47,7 +55,15 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
           .where(eq(customers.id, order.customerId))
           .limit(1)
       : Promise.resolve([]),
+    getSessionUser(),
+    getLocale(),
+    getDict(),
   ]);
+
+  const toReview =
+    order.status !== "cancelled" && hasPermission(user, "payments.review")
+      ? paymentRows.find((p) => p.methodCode === "instapay" && (p.status === "submitted" || p.status === "pending"))
+      : undefined;
 
   const guestContact = order.guestContact as { name?: string; phone?: string; email?: string } | null;
   const account = customerAccount[0];
@@ -65,8 +81,20 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
           <h1 className="font-display text-2xl font-bold text-on-surface">Order {order.orderNumber}</h1>
           <p className="text-sm text-on-surface-variant">Placed {shopDateTime(order.placedAt)}</p>
         </div>
-        <StatusUpdater orderId={order.id} currentStatus={order.status} />
+        {/* Keyed, so accepting the order below also moves this to the new status. */}
+        <StatusUpdater key={order.status} orderId={order.id} currentStatus={order.status} />
       </div>
+
+      {toReview && (
+        <AcceptOrder
+          paymentId={toReview.id}
+          amount={formatMoney(toCents(toReview.amount), "EGP", locale)}
+          proofUrl={toReview.proofObjectKey ? authenticatedDeliveryUrl(toReview.proofObjectKey) : null}
+          orderPending={order.status === "pending"}
+          locale={locale}
+          dict={dict.admin.acceptOrder}
+        />
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
