@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, payments, orders, orderStatusHistory, customers, users } from "@hamid/db";
 import { guardPermission, type ActionResult } from "@/lib/auth/rbac";
@@ -41,7 +42,16 @@ export async function reviewPaymentAction(
 
   await logActivity({ actorUserId: Number(guard.id), action: `payment.${decision}`, entityType: "payment", entityId: paymentId });
 
-  const [order] = await db.select().from(orders).where(eq(orders.id, payment.orderId)).limit(1);
+  // The email goes out after the response, so a slow mail server never holds up the dashboard.
+  after(() => emailDecision(payment.orderId, decision, notes).catch((err) => console.error("Payment decision email failed:", err)));
+
+  revalidatePath("/admin/payments");
+  revalidatePath(`/admin/orders/${payment.orderId}`);
+  return { success: true };
+}
+
+async function emailDecision(orderId: number, decision: "approved" | "rejected", notes?: string): Promise<void> {
+  const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (order) {
     let recipientEmail: string | null = null;
     let recipientName = "there";
@@ -68,17 +78,12 @@ export async function reviewPaymentAction(
       const message = approved
         ? `Great news — we've confirmed your InstaPay payment for order ${order.orderNumber}. Your order is now being prepared.`
         : `We were unable to confirm your InstaPay payment for order ${order.orderNumber}.${notes ? ` Note: ${notes}` : ""} Please contact us so we can help sort this out.`;
-      // The decision is already saved: a mail failure must not look like it was not.
       await sendEmail({
         to: recipientEmail,
         subject,
         text: `Hello ${recipientName},\n\n${message}`,
         html: `<p>Hello ${recipientName},</p><p>${message}</p>`,
-      }).catch((err) => console.error("Payment decision email failed:", err));
+      });
     }
   }
-
-  revalidatePath("/admin/payments");
-  revalidatePath(`/admin/orders/${payment.orderId}`);
-  return { success: true };
 }
