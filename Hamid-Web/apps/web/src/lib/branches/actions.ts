@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, branchLocations } from "@hamid/db";
+import { BRANCHES_TAG } from "@/lib/cache-tags";
 import { guardPermission, type ActionResult } from "@/lib/auth/rbac";
 
 export interface BranchInput {
@@ -37,6 +38,7 @@ function clean(input: BranchInput) {
 }
 
 function revalidateBranches() {
+  updateTag(BRANCHES_TAG);
   revalidatePath("/admin/branches");
   revalidatePath("/branches");
 }

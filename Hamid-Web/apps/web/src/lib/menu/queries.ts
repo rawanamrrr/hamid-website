@@ -1,6 +1,7 @@
 import "server-only";
 import { UI } from "@/lib/i18n/ui";
 import { unstable_cache } from "next/cache";
+import { MENU_HERO_TAG } from "@/lib/cache-tags";
 import { asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { db, menuCategories, menuCategoryTranslations, menuItems, menuItemTranslations, menuItemSizes, menuHeroImages, media } from "@hamid/db";
@@ -107,17 +108,14 @@ export const getMenuSections = unstable_cache(getMenuSectionsImpl, ["menu-sectio
   revalidate: CATALOG_REVALIDATE_SECONDS,
 });
 
-// Not cached: this table is tiny (a handful of rows) and rarely queried
-// outside this one banner, so the cost of hitting the DB on every load is
-// negligible — and it means admin changes appear immediately via the
-// existing revalidatePath("/menu") instead of waiting out the 60s window.
 export interface MenuHeroImageView {
   desktopUrl: string;
   /** Falls back to desktopUrl on the frontend when unset. */
   mobileUrl: string | null;
 }
 
-export async function getMenuHeroImages(): Promise<MenuHeroImageView[]> {
+// Its tag is expired on save, so admin changes still appear immediately.
+export const getMenuHeroImages = unstable_cache(async (): Promise<MenuHeroImageView[]> => {
   const mobileMedia = alias(media, "mobile_media");
   const rows = await db
     .select({ desktopUrl: media.url, mobileUrl: mobileMedia.url })
@@ -127,4 +125,4 @@ export async function getMenuHeroImages(): Promise<MenuHeroImageView[]> {
     .where(eq(menuHeroImages.isActive, true))
     .orderBy(asc(menuHeroImages.sortOrder));
   return rows.map((r) => ({ desktopUrl: r.desktopUrl, mobileUrl: r.mobileUrl ?? null }));
-}
+}, ["menu-hero-images"], { revalidate: CATALOG_REVALIDATE_SECONDS, tags: [MENU_HERO_TAG] });

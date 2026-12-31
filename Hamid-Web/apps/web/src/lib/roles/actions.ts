@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { forgetUserAccess } from "@/lib/auth/access";
 import { eq, inArray } from "drizzle-orm";
 import { db, roles, rolePermissions, permissions, userRoles } from "@hamid/db";
 import { PERMISSION_SLUGS, type PermissionSlug } from "@hamid/core";
@@ -10,6 +11,7 @@ import { logActivity } from "@/lib/activity/log";
 const SLUG_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 function revalidateRoles() {
+  forgetUserAccess();
   revalidatePath("/admin/roles");
   revalidatePath("/admin/users");
 }

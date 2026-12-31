@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { MENU_HERO_TAG } from "@/lib/cache-tags";
 import { and, eq, ne } from "drizzle-orm";
 import {
   db,
@@ -25,6 +26,7 @@ import type { ActionResult } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/activity/log";
 
 function revalidateMenu() {
+  updateTag(MENU_HERO_TAG);
   revalidatePath("/admin/menu");
   revalidatePath("/admin/menu/items");
   revalidatePath("/admin/menu/hero");

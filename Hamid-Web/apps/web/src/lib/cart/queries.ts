@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, isNull, sum } from "drizzle-orm";
 import { db, carts, cartItems, storeProducts, storeProductTranslations, storeProductMedia, media } from "@hamid/db";
-import { auth } from "@/auth";
+import { getSessionUser } from "@/lib/auth/rbac";
 import { addCents, toCents, type Locale } from "@hamid/core";
 import { getGuestCartToken } from "./guest-token";
 
@@ -25,16 +25,18 @@ export interface CartView {
   itemCount: number;
 }
 
-export async function getCurrentCartId(): Promise<number | null> {
-  const session = await auth();
-  if (session?.user) {
-    const userId = Number(session.user.id);
-    const [existing] = await db.select({ id: carts.id }).from(carts).where(eq(carts.userId, userId)).limit(1);
-    return existing?.id ?? null;
-  }
+/** Which cart belongs to this visitor, or null when they cannot have one yet. */
+async function ownCart() {
+  const user = await getSessionUser();
+  if (user) return eq(carts.userId, Number(user.id));
   const token = await getGuestCartToken();
-  if (!token) return null;
-  const [existing] = await db.select({ id: carts.id }).from(carts).where(eq(carts.guestToken, token)).limit(1);
+  return token ? eq(carts.guestToken, token) : null;
+}
+
+export async function getCurrentCartId(): Promise<number | null> {
+  const mine = await ownCart();
+  if (!mine) return null;
+  const [existing] = await db.select({ id: carts.id }).from(carts).where(mine).limit(1);
   return existing?.id ?? null;
 }
 
@@ -93,8 +95,8 @@ export async function getCart(locale: Locale = "en"): Promise<CartView> {
  * (products + translations + media) on every single page load site-wide.
  */
 export async function getCartItemCount(): Promise<number> {
-  const cartId = await getCurrentCartId();
-  if (!cartId) return 0;
-  const [row] = await db.select({ total: sum(cartItems.quantity) }).from(cartItems).where(eq(cartItems.cartId, cartId));
+  const mine = await ownCart();
+  if (!mine) return 0;
+  const [row] = await db.select({ total: sum(cartItems.quantity) }).from(cartItems).where(eq(cartItems.cartId, db.select({ id: carts.id }).from(carts).where(mine).limit(1)));
   return Number(row?.total ?? 0);
 }

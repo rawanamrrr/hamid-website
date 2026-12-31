@@ -2,46 +2,16 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
-import { db, users, userRoles, roles, rolePermissions, permissions, userPermissions } from "@hamid/db";
+import { db, users } from "@hamid/db";
 import { loginSchema } from "@hamid/core";
 import { withDbTimeout } from "@/lib/db-timeout";
-
-/**
- * Resolves a user's current roles + effective permissions straight from the
- * database. Effective permissions = union(role permissions, per-user
- * overrides). Returns null for a missing or non-active account so callers can
- * revoke access (e.g. a suspended user loses dashboard access on next sync).
- */
-async function loadUserAccess(userId: number): Promise<{ roles: string[]; permissions: string[] } | null> {
-  const [user] = await db.select({ status: users.status }).from(users).where(eq(users.id, userId)).limit(1);
-  if (!user || user.status !== "active") return null;
-
-  const [roleRows, permRows, overrideRows] = await Promise.all([
-    db.select({ slug: roles.slug }).from(userRoles).innerJoin(roles, eq(userRoles.roleId, roles.id)).where(eq(userRoles.userId, userId)),
-    db
-      .select({ slug: permissions.slug })
-      .from(userRoles)
-      .innerJoin(rolePermissions, eq(userRoles.roleId, rolePermissions.roleId))
-      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-      .where(eq(userRoles.userId, userId)),
-    db
-      .select({ slug: permissions.slug })
-      .from(userPermissions)
-      .innerJoin(permissions, eq(userPermissions.permissionId, permissions.id))
-      .where(eq(userPermissions.userId, userId)),
-  ]);
-
-  return {
-    roles: roleRows.map((r) => r.slug),
-    permissions: [...new Set([...permRows.map((p) => p.slug), ...overrideRows.map((p) => p.slug)])],
-  };
-}
+import { getUserAccess, loadUserAccess } from "@/lib/auth/access";
 
 // How long a signed-in session may keep stale roles/permissions before the
 // jwt callback re-syncs them from the DB. This is what makes an admin's
 // role/permission edits (and account suspensions) take effect without forcing
 // the affected user to log out and back in — while avoiding a DB round-trip on
-// every single request.
+// every single request (see getUserAccess, which holds the re-synced answer).
 const ACCESS_REFRESH_MS = 30_000;
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -89,7 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const last = t.accessSyncedAt ?? 0;
       if (t.uid && Date.now() - last > ACCESS_REFRESH_MS) {
         try {
-          const access = await withDbTimeout(loadUserAccess(Number(t.uid)), 8000);
+          const access = await withDbTimeout(getUserAccess(Number(t.uid)), 8000);
           token.roles = access?.roles ?? [];
           token.permissions = access?.permissions ?? [];
           token.accessSyncedAt = Date.now();

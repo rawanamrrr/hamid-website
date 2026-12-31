@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { forgetUserAccess } from "@/lib/auth/access";
 import bcrypt from "bcryptjs";
 import { eq, inArray } from "drizzle-orm";
 import { db, users, roles, userRoles, userPermissions, permissions } from "@hamid/db";
@@ -50,6 +51,7 @@ export async function createStaffUserAction(input: {
 
   await logActivity({ actorUserId: Number(guard.id), action: "user.created", entityType: "user", entityId: id, changes: { roleSlug: input.roleSlug } });
 
+  forgetUserAccess();
   revalidatePath("/admin/users");
   return { success: true, data: { id } };
 }
@@ -75,6 +77,7 @@ export async function updateUserRoleAction(userId: number, roleSlug: string): Pr
 
   await logActivity({ actorUserId: Number(guard.id), action: "user.role_changed", entityType: "user", entityId: userId, changes: { roleSlug } });
 
+  forgetUserAccess();
   revalidatePath("/admin/users");
   return { success: true };
 }
@@ -87,6 +90,7 @@ export async function toggleUserStatusAction(userId: number, status: "active" | 
 
   await db.update(users).set({ status }).where(eq(users.id, userId));
   await logActivity({ actorUserId: Number(guard.id), action: "user.status_changed", entityType: "user", entityId: userId, changes: { status } });
+  forgetUserAccess();
   revalidatePath("/admin/users");
   return { success: true };
 }
@@ -102,6 +106,7 @@ export async function resetUserPasswordAction(userId: number, newPassword: strin
   const passwordHash = await bcrypt.hash(newPassword, 12);
   await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
   await logActivity({ actorUserId: Number(guard.id), action: "user.password_reset", entityType: "user", entityId: userId });
+  forgetUserAccess();
   revalidatePath("/admin/users");
   return { success: true };
 }
@@ -129,6 +134,7 @@ export async function setUserPermissionsAction(userId: number, slugs: Permission
   });
 
   await logActivity({ actorUserId: Number(guard.id), action: "user.permissions_changed", entityType: "user", entityId: userId, changes: { permissions: valid } });
+  forgetUserAccess();
   revalidatePath("/admin/users");
   return { success: true };
 }

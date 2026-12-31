@@ -5,7 +5,7 @@ import * as schema from "./schema";
 
 declare global {
   // eslint-disable-next-line no-var
-  var __hamidDbPoolV4: mysql.Pool | undefined;
+  var __hamidDbPoolV5: mysql.Pool | undefined;
 }
 
 // mysql2 pools don't open a socket until the first query, so it's safe to
@@ -35,15 +35,16 @@ function createPool() {
   // including a plain language switch, appearing to hang. connectionLimit:5
   // gives enough headroom for one dev/prod process's own concurrent queries
   // while still leaving comfortable room under the host's 20-connection cap
-  // if something else is sharing it. maxIdle:1 still recycles idle sockets
-  // aggressively so they don't sit around and get killed server-side, and
-  // queueLimit:0 (unbounded) lets excess queries queue for a free connection
-  // rather than being rejected outright.
+  // if something else is sharing it. queueLimit:0 (unbounded) lets excess queries queue for a free connection
+  // rather than being rejected outright. maxIdle was 1, but opening a connection
+  // takes several round trips (about a second from far away), and nearly every
+  // page asks several things at once: keep 4 of the 5, for less than the 30s
+  // after which the server drops them.
   const pool = mysql.createPool({
     uri: url ?? "mysql://placeholder:placeholder@localhost:3306/placeholder",
     connectionLimit: 5,
-    maxIdle: 1,
-    idleTimeout: 15_000,
+    maxIdle: 4,
+    idleTimeout: 20_000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10_000,
     connectTimeout: 8_000,
@@ -65,9 +66,9 @@ function createPool() {
 // Reuse the pool across Next.js hot-reloads in dev. (Key is versioned so a
 // config change here takes effect on hot-reload instead of reusing a pool
 // built with stale options.)
-const pool = globalThis.__hamidDbPoolV4 ?? createPool();
+const pool = globalThis.__hamidDbPoolV5 ?? createPool();
 if (process.env.NODE_ENV !== "production") {
-  globalThis.__hamidDbPoolV4 = pool;
+  globalThis.__hamidDbPoolV5 = pool;
 }
 
 export const db = drizzle(pool, { schema, mode: "default" });

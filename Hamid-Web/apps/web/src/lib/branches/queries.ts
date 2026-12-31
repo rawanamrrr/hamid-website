@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { BRANCHES_TAG } from "@/lib/cache-tags";
 import { asc } from "drizzle-orm";
 import { db, branchLocations } from "@hamid/db";
 import type { Locale } from "@hamid/core";
@@ -67,9 +69,10 @@ export const FALLBACK_BRANCHES: BranchView[] = [
  * layout's footer AND the Locations section in the same request, each
  * independently calling this — React's cache() memoizes it per-request so
  * that's one DB round-trip instead of two, not a second identical query to
- * the remote host.
+ * the remote host. Between requests it is cached too: the footer needs it on
+ * every page of the site.
  */
-export const getBranches = cache(async (): Promise<BranchView[]> => {
+const getCachedBranches = unstable_cache(async (): Promise<BranchView[]> => {
   return db
     .select({
       id: branchLocations.id,
@@ -83,7 +86,8 @@ export const getBranches = cache(async (): Promise<BranchView[]> => {
     })
     .from(branchLocations)
     .orderBy(asc(branchLocations.id));
-});
+}, ["branches"], { revalidate: 300, tags: [BRANCHES_TAG] });
+export const getBranches = cache(() => getCachedBranches());
 
 /** Picks the Arabic name/address when the site is in Arabic and one was set, falling back to English otherwise. */
 export function localizeBranch(branch: BranchView, locale: Locale): LocalizedBranch {

@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { STORE_HERO_TAG } from "@/lib/cache-tags";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import {
@@ -263,10 +264,8 @@ export interface StoreHeroImageView {
   mobileUrl: string | null;
 }
 
-// Not cached: same rationale as getMenuHeroImages — this table is tiny and
-// rarely queried, so admin changes should appear immediately rather than
-// waiting out the 60s catalog cache window.
-export async function getStoreHeroImages(): Promise<StoreHeroImageView[]> {
+// Its tag is expired on save, so admin changes still appear immediately.
+export const getStoreHeroImages = unstable_cache(async (): Promise<StoreHeroImageView[]> => {
   const mobileMedia = alias(media, "mobile_media");
   const rows = await db
     .select({ desktopUrl: media.url, mobileUrl: mobileMedia.url })
@@ -276,7 +275,7 @@ export async function getStoreHeroImages(): Promise<StoreHeroImageView[]> {
     .where(eq(storeHeroImages.isActive, true))
     .orderBy(asc(storeHeroImages.sortOrder));
   return rows.map((r) => ({ desktopUrl: r.desktopUrl, mobileUrl: r.mobileUrl ?? null }));
-}
+}, ["store-hero-images"], { revalidate: CATALOG_REVALIDATE_SECONDS, tags: [STORE_HERO_TAG] });
 
 // Previously this called getStoreProductsImpl directly — bypassing the 60s
 // unstable_cache that /store's identical query pipeline gets. Store/menu

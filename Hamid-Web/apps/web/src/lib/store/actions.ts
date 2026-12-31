@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STORE_HERO_TAG } from "@/lib/cache-tags";
 import { and, eq, ne } from "drizzle-orm";
 import {
   db,
@@ -25,6 +26,7 @@ import { logActivity } from "@/lib/activity/log";
 import { getSiteCurrency } from "@/lib/settings/queries";
 
 function revalidateStore() {
+  updateTag(STORE_HERO_TAG);
   revalidatePath("/admin/store");
   revalidatePath("/admin/store/products");
   revalidatePath("/store");

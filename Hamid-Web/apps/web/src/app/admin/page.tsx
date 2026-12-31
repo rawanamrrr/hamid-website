@@ -37,21 +37,20 @@ async function getOrdersByStatus() {
 }
 
 async function getLast7DaysRevenue() {
-  const days: { day: string; revenue: number }[] = [];
   const now = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = shopDayStart(now, i);
-    const next = shopDayStart(now, i - 1);
-    const [row] = await db
-      .select({ total: sum(orders.grandTotal) })
-      .from(orders)
-      .where(and(eq(orders.status, "completed"), gte(orders.placedAt, d), lt(orders.placedAt, next)));
-    days.push({
-      day: shopDate(d, "en-US", { weekday: "short" }),
-      revenue: toCents(row?.total ?? "0"),
-    });
-  }
-  return days;
+  const days = [6, 5, 4, 3, 2, 1, 0].map((back) => ({ from: shopDayStart(now, back), to: shopDayStart(now, back - 1) }));
+  // One question for the whole week: asked day by day, the page waited for seven answers in a row.
+  const totals = Object.fromEntries(
+    days.map(({ from, to }, i) => [
+      `d${i}`,
+      sql<string | null>`SUM(CASE WHEN ${and(gte(orders.placedAt, from), lt(orders.placedAt, to))} THEN ${orders.grandTotal} END)`,
+    ]),
+  );
+  const [row] = await db
+    .select(totals)
+    .from(orders)
+    .where(and(eq(orders.status, "completed"), gte(orders.placedAt, days[0].from)));
+  return days.map(({ from }, i) => ({ day: shopDate(from, "en-US", { weekday: "short" }), revenue: toCents(row?.[`d${i}`] ?? "0") }));
 }
 
 async function getRecentOrders(limit = 8) {
